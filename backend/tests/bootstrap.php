@@ -21,7 +21,7 @@ if (is_file(__DIR__.'/../.env')) {
 $get = fn (string $key, string $default) => getenv($key) ?: ($env[$key] ?? $default);
 
 $host = $get('DB_HOST', '127.0.0.1');
-$port = $get('DB_PORT', '3308');
+$port = $get('DB_PORT', '3307');
 $user = $get('DB_USERNAME', 'cars_shop');
 $database = 'cars_shop_testing';
 

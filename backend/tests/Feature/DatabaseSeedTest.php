@@ -22,7 +22,7 @@ class DatabaseSeedTest extends TestCase
 
         $this->assertSame(8, Manufacturer::count());
         $this->assertSame(40, Car::count());
-        $this->assertSame(10, Dealer::count());
+        $this->assertSame(15, Dealer::count());
         $this->assertGreaterThan(0, Stock::count());
         $this->assertInstanceOf(CarColor::class, Car::first()->color);
     }
@@ -36,6 +36,29 @@ class DatabaseSeedTest extends TestCase
                 $row->dealer->manufacturers->contains('id', $row->car->manufacturer_id),
             );
         }
+    }
+
+    public function test_seed_covers_the_demo_cases(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertEqualsCanonicalizing(['United States', 'Canada', 'Germany'], Dealer::distinct()->pluck('country')->all());
+        $this->assertCount(3, Car::distinct()->pluck('size'));
+        $this->assertCount(4, Car::distinct()->pluck('engine_type'));
+        $this->assertGreaterThanOrEqual(8, Car::distinct()->pluck('color')->count());
+
+        $this->assertTrue(Dealer::doesntHave('stock')->exists());
+        $this->assertGreaterThanOrEqual(4, Stock::where('count', 0)->count());
+
+        $corolla = Car::where('name', 'Corolla')->firstOrFail();
+        $this->assertGreaterThanOrEqual(3, Stock::where('car_id', $corolla->id)->distinct()->count('price_cents'));
+
+        $unstocked = Dealer::with('manufacturers')->get()->filter(
+            fn (Dealer $d) => $d->manufacturers->contains(
+                fn ($m) => ! Stock::where('dealer_id', $d->id)->whereIn('car_id', $m->cars()->select('id'))->exists(),
+            ),
+        );
+        $this->assertTrue($unstocked->isNotEmpty());
     }
 
     public function test_car_in_stock_cannot_be_deleted(): void

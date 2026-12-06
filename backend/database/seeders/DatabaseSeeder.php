@@ -72,18 +72,39 @@ class DatabaseSeeder extends Seeder
         ],
     ];
 
-    /** name, city, brands the dealer has a contract with */
+    /** name, city, country, brands the dealer has a contract with, brands under contract but never stocked */
     private const DEALERS = [
-        ['Bayside Auto Group', 'San Francisco', ['Toyota', 'Honda', 'Tesla']],
-        ['Lone Star Motors', 'Austin', ['Ford', 'Chevrolet', 'Toyota']],
-        ['Liberty Premium Cars', 'New York', ['BMW', 'Mercedes-Benz', 'Volkswagen']],
-        ['Windy City Auto', 'Chicago', ['Ford', 'Chevrolet', 'Honda', 'Volkswagen']],
-        ['Sunshine Wheels', 'Miami', ['Toyota', 'Tesla', 'BMW']],
-        ['Rainier Motor Co.', 'Seattle', ['Tesla', 'Honda', 'Volkswagen']],
-        ['Peachtree Autos', 'Atlanta', ['Ford', 'Toyota', 'Chevrolet', 'Honda']],
-        ['Rocky Mountain Cars', 'Denver', ['Volkswagen', 'Toyota', 'Ford']],
-        ['Desert Drive', 'Phoenix', ['Chevrolet', 'Ford', 'Mercedes-Benz']],
-        ['Harbor Luxury Motors', 'Boston', ['BMW', 'Mercedes-Benz', 'Tesla', 'Volkswagen']],
+        ['Bayside Auto Group', 'San Francisco', 'United States', ['Toyota', 'Honda', 'Tesla'], []],
+        ['Lone Star Motors', 'Austin', 'United States', ['Ford', 'Chevrolet', 'Toyota'], []],
+        ['Liberty Premium Cars', 'New York', 'United States', ['BMW', 'Mercedes-Benz', 'Volkswagen'], []],
+        ['Windy City Auto', 'Chicago', 'United States', ['Ford', 'Chevrolet', 'Honda', 'Volkswagen'], []],
+        ['Sunshine Wheels', 'Miami', 'United States', ['Toyota', 'Tesla', 'BMW'], []],
+        ['Rainier Motor Co.', 'Seattle', 'United States', ['Tesla', 'Honda', 'Volkswagen'], []],
+        ['Peachtree Autos', 'Atlanta', 'United States', ['Ford', 'Toyota', 'Chevrolet', 'Honda'], []],
+        ['Rocky Mountain Cars', 'Denver', 'United States', ['Volkswagen', 'Toyota', 'Ford'], []],
+        ['Desert Drive', 'Phoenix', 'United States', ['Chevrolet', 'Ford', 'Mercedes-Benz'], ['Mercedes-Benz']],
+        ['Harbor Luxury Motors', 'Boston', 'United States', ['BMW', 'Mercedes-Benz', 'Tesla', 'Volkswagen'], []],
+        ['Maple Leaf Motors', 'Toronto', 'Canada', ['Toyota', 'Honda', 'Ford', 'Tesla'], []],
+        ['Pacific Rim Auto', 'Vancouver', 'Canada', ['Tesla', 'Toyota', 'Honda'], []],
+        ['Bavaria Premium Automobile', 'Munich', 'Germany', ['BMW', 'Mercedes-Benz', 'Volkswagen'], []],
+        ['Rhein Auto Haus', 'Cologne', 'Germany', ['Volkswagen', 'Ford', 'Tesla'], []],
+        // newly opened: contracts signed, nothing in stock yet
+        ['Great Lakes Motors', 'Cleveland', 'United States', ['Honda', 'Ford'], ['Honda', 'Ford']],
+    ];
+
+    /** dealer, brand, model, count, price in USD: fixed rows so the demo always has these cases */
+    private const FIXED_STOCK = [
+        // Corolla: five fixed dealers with five prices (the random stock fill brings it to seven): "where is it cheapest"
+        ['Bayside Auto Group', 'Toyota', 'Corolla', 6, 23_900],
+        ['Lone Star Motors', 'Toyota', 'Corolla', 3, 22_400],
+        ['Sunshine Wheels', 'Toyota', 'Corolla', 9, 24_700],
+        ['Peachtree Autos', 'Toyota', 'Corolla', 2, 22_950],
+        ['Maple Leaf Motors', 'Toyota', 'Corolla', 4, 25_300],
+        // sold out, expected again
+        ['Bayside Auto Group', 'Tesla', 'Model 3', 0, 39_990],
+        ['Liberty Premium Cars', 'BMW', 'X5', 0, 67_500],
+        ['Bavaria Premium Automobile', 'Mercedes-Benz', 'EQE', 0, 74_900],
+        ['Windy City Auto', 'Honda', 'Civic', 0, 24_300],
     ];
 
     public function run(): void
@@ -109,17 +130,17 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        foreach (self::DEALERS as $i => [$name, $city, $brands]) {
+        foreach (self::DEALERS as $i => [$name, $city, $country, $brands, $unstocked]) {
             $dealer = Dealer::create([
                 'name' => $name,
                 'city' => $city,
-                'country' => 'United States',
+                'country' => $country,
                 'employees_count' => 12 + (($i * 17) % 90),
             ]);
 
             $dealer->manufacturers()->attach(array_map(fn (string $b) => $manufacturers[$b]->id, $brands));
 
-            foreach ($brands as $brand) {
+            foreach (array_diff($brands, $unstocked) as $brand) {
                 foreach ($cars[$brand] as $car) {
                     if (mt_rand(1, 100) > 65) {
                         continue;
@@ -136,6 +157,16 @@ class DatabaseSeeder extends Seeder
                     ]);
                 }
             }
+        }
+
+        foreach (self::FIXED_STOCK as [$dealerName, $brand, $model, $count, $usd]) {
+            Stock::updateOrCreate(
+                [
+                    'dealer_id' => Dealer::where('name', $dealerName)->value('id'),
+                    'car_id' => $manufacturers[$brand]->cars()->where('name', $model)->value('id'),
+                ],
+                ['count' => $count, 'price_cents' => $usd * 100],
+            );
         }
     }
 }
