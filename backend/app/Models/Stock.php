@@ -21,6 +21,11 @@ class Stock extends Pivot
 
     public $timestamps = false;
 
+    protected function casts(): array
+    {
+        return ['count' => 'integer', 'price_cents' => 'integer'];
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class);
