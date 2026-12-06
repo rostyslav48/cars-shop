@@ -10,9 +10,9 @@ import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import { useLinkManufacturer, useUnlinkManufacturer } from '../../api/dealers'
 import { useManufacturerOptions } from '../../api/manufacturers'
-import { BlockedDeleteDialog } from '../../components/BlockedDeleteDialog'
+import { useBlockedAction } from '../../hooks/useBlockedAction'
 import { useNotify } from '../../hooks/useNotify'
-import type { BlockingGroup, Dealer, IdName } from '../../types/api'
+import type { Dealer, IdName } from '../../types/api'
 
 interface DealerContractsProps {
   dealer: Dealer
@@ -26,7 +26,7 @@ export function DealerContracts({ dealer }: DealerContractsProps) {
   const [picked, setPicked] = useState<IdName | null>(null)
   const [linkError, setLinkError] = useState<string | null>(null)
   const [unlinkError, setUnlinkError] = useState<string | null>(null)
-  const [blocking, setBlocking] = useState<BlockingGroup[] | null>(null)
+  const blocked = useBlockedAction()
 
   const linked = dealer.manufacturers ?? []
   const available = (options.data ?? []).filter((m) => !linked.some((l) => l.id === m.id))
@@ -51,8 +51,14 @@ export function DealerContracts({ dealer }: DealerContractsProps) {
     unlink.mutate(manufacturer.id, {
       onSuccess: () => notify.success(`Unlinked ${manufacturer.name}`),
       onError: (error) => {
-        if (error instanceof ApiError && error.status === 409) setBlocking(error.blocking ?? [])
-        else setUnlinkError(error.message)
+        const handled = blocked.handleError(error, {
+          title: `${manufacturer.name} can't be unlinked while its cars are in stock`,
+          message: `${dealer.name} still stocks cars of ${manufacturer.name}. Delete those stock rows to unlink the manufacturer.`,
+          manufacturerName: manufacturer.name,
+          retry: () => unlink.mutateAsync(manufacturer.id),
+          onResolved: () => notify.success(`Unlinked ${manufacturer.name}`),
+        })
+        if (!handled) setUnlinkError(error.message)
       },
     })
   }
@@ -102,7 +108,7 @@ export function DealerContracts({ dealer }: DealerContractsProps) {
           Link
         </Button>
       </Stack>
-      <BlockedDeleteDialog open={blocking !== null} blocking={blocking ?? []} onClose={() => setBlocking(null)} />
+      {blocked.dialog}
     </Paper>
   )
 }

@@ -16,11 +16,9 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import { useCallback, useEffect, useState } from 'react'
 import { useCars, useDeleteCar } from '../api/cars'
-import { ApiError } from '../api/client'
 import { useDealerName } from '../api/dealers'
 import { useEnums } from '../api/enums'
 import { useManufacturerOptions } from '../api/manufacturers'
-import { BlockedDeleteDialog } from '../components/BlockedDeleteDialog'
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog'
 import { FilterSelect } from '../components/FilterSelect'
 import { SearchField } from '../components/SearchField'
@@ -29,11 +27,12 @@ import { CarCard } from '../features/cars/CarCard'
 import { CarFormDialog } from '../features/cars/CarFormDialog'
 import { DealerFilter } from '../features/cars/DealerFilter'
 import { PriceRangeFilter } from '../features/cars/PriceRangeFilter'
+import { useBlockedAction } from '../hooks/useBlockedAction'
 import { useListParams } from '../hooks/useListParams'
 import { useNotify } from '../hooks/useNotify'
 import { formatCents } from '../lib/formatCents'
 import { labelOf } from '../lib/labelOf'
-import type { BlockingGroup, Car, IdName } from '../types/api'
+import type { Car, IdName } from '../types/api'
 
 const FILTER_KEYS = [
   'search',
@@ -96,7 +95,7 @@ export function CarsPage() {
   const [formTarget, setFormTarget] = useState<FormTarget>(null)
   const [deleteTarget, setDeleteTarget] = useState<Car | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [blocking, setBlocking] = useState<BlockingGroup[] | null>(null)
+  const blocked = useBlockedAction()
 
   const lastPage = query.data?.meta.last_page
   useEffect(() => {
@@ -112,19 +111,26 @@ export function CarsPage() {
 
   const confirmDelete = () => {
     if (!deleteTarget) return
-    remove.mutate(deleteTarget.id, {
+    const target = deleteTarget
+    const onDeleted = () => {
+      notify.success(`Deleted ${target.name}`)
+      if (query.data?.data.length === 1 && page > 1) setPage(page - 1)
+    }
+    remove.mutate(target.id, {
       onSuccess: () => {
-        notify.success(`Deleted ${deleteTarget.name}`)
+        onDeleted()
         closeDelete()
-        if (query.data?.data.length === 1 && page > 1) setPage(page - 1)
       },
       onError: (error) => {
-        if (error instanceof ApiError && error.status === 409) {
-          closeDelete()
-          setBlocking(error.blocking ?? [])
-        } else {
-          setDeleteError(error.message)
-        }
+        const handled = blocked.handleError(error, {
+          title: `${target.name} can't be deleted while it is in stock`,
+          message: `These dealers still stock this car. Delete those stock rows to delete ${target.manufacturer.name} ${target.name}.`,
+          manufacturerName: target.manufacturer.name,
+          retry: () => remove.mutateAsync(target.id),
+          onResolved: onDeleted,
+        })
+        if (handled) closeDelete()
+        else setDeleteError(error.message)
       },
     })
   }
@@ -353,7 +359,7 @@ export function CarsPage() {
         onConfirm={confirmDelete}
         onClose={closeDelete}
       />
-      <BlockedDeleteDialog open={blocking !== null} blocking={blocking ?? []} onClose={() => setBlocking(null)} />
+      {blocked.dialog}
     </Stack>
   )
 }

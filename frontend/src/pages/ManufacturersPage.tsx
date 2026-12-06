@@ -6,17 +6,16 @@ import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError } from '../api/client'
 import { useDeleteManufacturer, useManufacturers } from '../api/manufacturers'
-import { BlockedDeleteDialog } from '../components/BlockedDeleteDialog'
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog'
 import { DataTable, type Column } from '../components/DataTable'
 import { SearchField } from '../components/SearchField'
 import { SortSelect, type SortOption } from '../components/SortSelect'
 import { ManufacturerFormDialog } from '../features/manufacturers/ManufacturerFormDialog'
+import { useBlockedAction } from '../hooks/useBlockedAction'
 import { useListParams } from '../hooks/useListParams'
 import { useNotify } from '../hooks/useNotify'
-import type { BlockingGroup, Manufacturer } from '../types/api'
+import type { Manufacturer } from '../types/api'
 
 const FILTER_KEYS = ['search'] as const
 const SORT_OPTIONS: readonly SortOption[] = [
@@ -39,7 +38,7 @@ export function ManufacturersPage() {
   const [formTarget, setFormTarget] = useState<FormTarget>(null)
   const [deleteTarget, setDeleteTarget] = useState<Manufacturer | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [blocking, setBlocking] = useState<BlockingGroup[] | null>(null)
+  const blocked = useBlockedAction()
 
   // The requested page no longer exists (e.g. the last row of the last page was removed).
   const lastPage = query.data?.meta.last_page
@@ -56,19 +55,26 @@ export function ManufacturersPage() {
 
   const confirmDelete = () => {
     if (!deleteTarget) return
-    remove.mutate(deleteTarget.id, {
+    const target = deleteTarget
+    const onDeleted = () => {
+      notify.success(`Deleted ${target.name}`)
+      if (query.data?.data.length === 1 && page > 1) setPage(page - 1)
+    }
+    remove.mutate(target.id, {
       onSuccess: () => {
-        notify.success(`Deleted ${deleteTarget.name}`)
+        onDeleted()
         closeDelete()
-        if (query.data?.data.length === 1 && page > 1) setPage(page - 1)
       },
       onError: (error) => {
-        if (error instanceof ApiError && error.status === 409) {
-          closeDelete()
-          setBlocking(error.blocking ?? [])
-        } else {
-          setDeleteError(error.message)
-        }
+        const handled = blocked.handleError(error, {
+          title: `${target.name} can't be deleted while its cars are in stock`,
+          message: `These dealers still stock cars of ${target.name}. Delete those stock rows to delete the manufacturer.`,
+          manufacturerName: target.name,
+          retry: () => remove.mutateAsync(target.id),
+          onResolved: onDeleted,
+        })
+        if (handled) closeDelete()
+        else setDeleteError(error.message)
       },
     })
   }
@@ -135,7 +141,7 @@ export function ManufacturersPage() {
         onConfirm={confirmDelete}
         onClose={closeDelete}
       />
-      <BlockedDeleteDialog open={blocking !== null} blocking={blocking ?? []} onClose={() => setBlocking(null)} />
+      {blocked.dialog}
     </Stack>
   )
 }

@@ -1,19 +1,160 @@
+import AddIcon from '@mui/icons-material/Add'
+import DeleteIcon from '@mui/icons-material/Delete'
+import EditIcon from '@mui/icons-material/Edit'
+import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
+import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
+import Skeleton from '@mui/material/Skeleton'
+import Stack from '@mui/material/Stack'
+import TablePagination from '@mui/material/TablePagination'
 import Typography from '@mui/material/Typography'
-import type { Dealer } from '../../types/api'
+import { useState } from 'react'
+import { useDeleteStock, useDealerStock } from '../../api/stock'
+import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog'
+import { SearchField } from '../../components/SearchField'
+import { useNotify } from '../../hooks/useNotify'
+import type { Dealer, Stock } from '../../types/api'
+import { StockCarSummary } from './StockCarSummary'
+import { StockFormDialog } from './StockFormDialog'
 
 interface DealerStockSectionProps {
   dealer: Dealer
 }
 
-/** Mount point for the dealer's stock; F4 replaces this placeholder with the real management UI. */
+type FormTarget = { row: Stock | null } | null
+
+const PER_PAGE_OPTIONS = [5, 10, 25, 50]
+
 export function DealerStockSection({ dealer }: DealerStockSectionProps) {
+  const notify = useNotify()
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [perPage, setPerPage] = useState(10)
+  const query = useDealerStock(dealer.id, { search, page, per_page: perPage })
+  const remove = useDeleteStock()
+  const [formTarget, setFormTarget] = useState<FormTarget>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Stock | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const hasLinked = (dealer.manufacturers ?? []).length > 0
+  const rows = query.data?.data
+  const meta = query.data?.meta
+
+  const closeDelete = () => {
+    setDeleteTarget(null)
+    setDeleteError(null)
+  }
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return
+    remove.mutate(deleteTarget.id, {
+      onSuccess: () => {
+        notify.success(`Removed ${deleteTarget.car.name} from stock`)
+        closeDelete()
+        if (rows?.length === 1 && page > 1) setPage(page - 1)
+      },
+      onError: (error) => setDeleteError(error.message),
+    })
+  }
+
   return (
     <Paper variant="outlined" sx={{ p: 2 }} component="section" aria-labelledby="stock-heading" data-dealer-id={dealer.id}>
-      <Typography id="stock-heading" variant="h6" component="h2" gutterBottom>
-        Stock
-      </Typography>
-      <Typography color="text.secondary">Stock management comes in F4.</Typography>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+        <Typography id="stock-heading" variant="h6" component="h2">
+          Stock
+        </Typography>
+        <Button
+          variant="contained"
+          size="small"
+          startIcon={<AddIcon />}
+          disabled={!hasLinked}
+          onClick={() => setFormTarget({ row: null })}
+        >
+          Add stock
+        </Button>
+      </Stack>
+      {!hasLinked && (
+        <Alert severity="info" sx={{ mb: 1.5 }}>
+          Link a manufacturer under Contracts first; a dealer can only stock cars of its linked manufacturers.
+        </Alert>
+      )}
+      <SearchField
+        label="Search cars"
+        value={search}
+        onChange={(value) => {
+          setSearch(value.trim())
+          setPage(1)
+        }}
+      />
+
+      {query.error && !rows ? (
+        <Alert
+          severity="error"
+          sx={{ mt: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={() => void query.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          {query.error.message}
+        </Alert>
+      ) : (
+        <Stack spacing={1} sx={{ mt: 2, opacity: query.isFetching && !query.isPending ? 0.6 : 1 }} data-testid="stock-list">
+          {query.isPending && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} variant="rounded" height={72} />)}
+          {rows?.map((row) => (
+            <Paper key={row.id} variant="outlined" sx={{ p: 1.5, display: 'flex', gap: 1, alignItems: 'flex-start' }} data-testid="stock-row">
+              <StockCarSummary car={row.car} count={row.count} priceCents={row.price_cents} />
+              <Stack direction="row" sx={{ flexShrink: 0 }}>
+                <IconButton aria-label={`Edit stock of ${row.car.name}`} size="small" onClick={() => setFormTarget({ row })}>
+                  <EditIcon fontSize="small" />
+                </IconButton>
+                <IconButton aria-label={`Remove ${row.car.name} from stock`} size="small" onClick={() => setDeleteTarget(row)}>
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              </Stack>
+            </Paper>
+          ))}
+          {rows?.length === 0 && (
+            <Typography color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+              {search ? 'No stock matches your search.' : 'No stock yet.'}
+            </Typography>
+          )}
+        </Stack>
+      )}
+
+      {meta && meta.total > 0 && (
+        <TablePagination
+          component="div"
+          count={meta.total}
+          page={meta.current_page - 1}
+          rowsPerPage={perPage}
+          rowsPerPageOptions={PER_PAGE_OPTIONS}
+          onPageChange={(_, next) => setPage(next + 1)}
+          onRowsPerPageChange={(event) => {
+            setPerPage(Number(event.target.value))
+            setPage(1)
+          }}
+          labelRowsPerPage="Rows"
+          sx={{
+            '.MuiTablePagination-toolbar': { flexWrap: 'wrap', justifyContent: 'flex-end', px: 0 },
+            '.MuiTablePagination-spacer': { display: { xs: 'none', sm: 'block' } },
+          }}
+        />
+      )}
+
+      {formTarget && <StockFormDialog dealer={dealer} row={formTarget.row} onClose={() => setFormTarget(null)} />}
+      <ConfirmDeleteDialog
+        open={deleteTarget !== null}
+        title="Remove from stock"
+        message={`Remove ${deleteTarget?.car.name ?? ''} from ${dealer.name}'s stock?`}
+        confirmLabel="Remove"
+        pending={remove.isPending}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onClose={closeDelete}
+      />
     </Paper>
   )
 }

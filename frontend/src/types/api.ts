@@ -56,7 +56,8 @@ export interface Dealer {
   manufacturers?: IdName[]
 }
 
-export type StockCar = Pick<Car, 'id' | 'name' | 'size' | 'color' | 'engine_type'>
+/** `manufacturer` is present in stock lists, absent in the `409` blocking rows. */
+export type StockCar = Pick<Car, 'id' | 'name' | 'size' | 'color' | 'engine_type'> & { manufacturer?: IdName }
 
 export interface Stock {
   id: number
