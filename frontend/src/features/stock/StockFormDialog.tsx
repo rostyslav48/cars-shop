@@ -14,7 +14,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { carKeys, carsApi } from '../../api/cars'
 import { ApiError } from '../../api/client'
 import { useEnums } from '../../api/enums'
-import { useCreateStock, useUpdateStock, type StockPatchInput } from '../../api/stock'
+import { useCreateStock, useStockedCarIds, useUpdateStock, type StockPatchInput } from '../../api/stock'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useNotify } from '../../hooks/useNotify'
 import { applyServerErrors } from '../../lib/applyServerErrors'
@@ -84,6 +84,9 @@ export function StockFormDialog({ dealer, row, onClose }: StockFormDialogProps) 
     queryFn: ({ signal }) => carsApi.list(carParams, signal),
     enabled: !row && manufacturerId !== '',
   })
+
+  const stocked = useStockedCarIds(dealer.id, !row)
+  const isStocked = (car: Car) => stocked.data?.has(car.id) ?? false
 
   const carLabel = (car: Car) =>
     `${car.name} · ${labelOf(enums.data?.sizes, car.size)} · ${labelOf(enums.data?.colors, car.color)} · ${labelOf(enums.data?.engine_types, car.engine_type)}`
@@ -173,6 +176,13 @@ export function StockFormDialog({ dealer, row, onClose }: StockFormDialogProps) 
                     loading={cars.isFetching}
                     filterOptions={(options) => options}
                     getOptionLabel={carLabel}
+                    getOptionDisabled={isStocked}
+                    renderOption={({ key, ...props }, car) => (
+                      <li key={key} {...props}>
+                        {carLabel(car)}
+                        {isStocked(car) && <em style={{ marginLeft: 8 }}>(already in stock)</em>}
+                      </li>
+                    )}
                     isOptionEqualToValue={(a, b) => a.id === b.id}
                     noOptionsText="No cars of this manufacturer match"
                     renderInput={(params) => (

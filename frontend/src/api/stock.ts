@@ -31,6 +31,26 @@ export function useDealerStock(dealerId: number, params: QueryParams) {
   })
 }
 
+/** Ids of every car the dealer already stocks (all pages, sold-out rows included). */
+export function useStockedCarIds(dealerId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...stockKeys.all, 'dealer', dealerId, 'car-ids'] as const,
+    enabled,
+    queryFn: async ({ signal }) => {
+      const ids = new Set<number>()
+      let page = 1
+      let lastPage: number
+      do {
+        const result = await stockApi.list(dealerId, { page, per_page: 100 }, signal)
+        for (const row of result.data) ids.add(row.car.id)
+        lastPage = result.meta.last_page
+        page += 1
+      } while (page <= lastPage)
+      return ids
+    },
+  })
+}
+
 /** Stock changes move dealer counts/prices and car prices, so all three families are refreshed. */
 function useInvalidateStockViews() {
   const queryClient = useQueryClient()

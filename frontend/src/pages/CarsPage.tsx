@@ -1,6 +1,5 @@
 import AddIcon from '@mui/icons-material/Add'
 import FilterListIcon from '@mui/icons-material/FilterList'
-import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
@@ -33,6 +32,8 @@ import { useNotify } from '../hooks/useNotify'
 import { formatCents } from '../lib/formatCents'
 import { labelOf } from '../lib/labelOf'
 import type { Car, IdName } from '../types/api'
+import { ErrorAlert } from '../components/ErrorAlert'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const FILTER_KEYS = [
   'search',
@@ -62,6 +63,7 @@ type FormTarget = { car: Car | null } | null
 const centsLabel = (cents: string) => formatCents(Number(cents))
 
 export function CarsPage() {
+  useDocumentTitle('Cars')
   const notify = useNotify()
   const theme = useTheme()
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'))
@@ -278,30 +280,16 @@ export function CarsPage() {
       )}
 
       {query.error && !cars ? (
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" size="small" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          }
-        >
-          {query.error.message}
-        </Alert>
+        <ErrorAlert error={query.error} onRetry={() => void query.refetch()} onClearFilters={clearAll} />
       ) : (
         <Paper variant="outlined" sx={{ p: 2 }}>
           {query.error && (
-            <Alert
-              severity="error"
+            <ErrorAlert
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              onClearFilters={clearAll}
               sx={{ mb: 2 }}
-              action={
-                <Button color="inherit" size="small" onClick={() => void query.refetch()}>
-                  Retry
-                </Button>
-              }
-            >
-              {query.error.message}
-            </Alert>
+            />
           )}
           <Box
             sx={{

@@ -11,6 +11,7 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
 import Link from '@mui/material/Link'
 import Stack from '@mui/material/Stack'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
@@ -30,9 +31,11 @@ import { DealerFormDialog } from '../features/dealers/DealerFormDialog'
 import { PriceRangeFilter } from '../features/cars/PriceRangeFilter'
 import { useListParams } from '../hooks/useListParams'
 import { useNotify } from '../hooks/useNotify'
+import { CARS_HINT } from '../lib/carsHint'
 import { formatCents } from '../lib/formatCents'
 import { labelOf } from '../lib/labelOf'
 import type { Dealer } from '../types/api'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const FILTER_KEYS = [
   'search',
@@ -55,8 +58,8 @@ type FilterKey = (typeof FILTER_KEYS)[number]
 const SORT_OPTIONS: readonly SortOption[] = [
   { value: 'name', label: 'Name (A–Z)' },
   { value: '-name', label: 'Name (Z–A)' },
-  { value: 'price', label: 'Price (cheapest first)' },
-  { value: '-price', label: 'Price (priciest first)' },
+  { value: 'price', label: 'Price: lowest first (dealer\'s lowest price)' },
+  { value: '-price', label: 'Price: highest first (dealer\'s lowest price)' },
   { value: 'city', label: 'City (A–Z)' },
   { value: '-city', label: 'City (Z–A)' },
   { value: 'country', label: 'Country (A–Z)' },
@@ -73,6 +76,7 @@ const centsLabel = (cents: string) => formatCents(Number(cents))
 type FormTarget = { dealer: Dealer | null } | null
 
 export function DealersPage() {
+  useDocumentTitle('Dealers')
   const notify = useNotify()
   const theme = useTheme()
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'))
@@ -156,7 +160,11 @@ export function DealersPage() {
     const found = car.data
     chips.push({
       key: 'car_id',
-      label: `Car: ${found ? `${found.manufacturer.name} ${found.name}` : `#${filters.car_id}`}`,
+      label: `Car: ${
+        found
+          ? `${found.manufacturer.name} ${found.name} · ${labelOf(enums.data?.colors, found.color)} · ${labelOf(enums.data?.engine_types, found.engine_type)}`
+          : `#${filters.car_id}`
+      }`,
       clear: { car_id: '' },
     })
   }
@@ -186,7 +194,8 @@ export function DealersPage() {
       {row.name}
     </Link>
   )
-  const priceText = (row: Dealer) => (row.min_price_cents == null ? '—' : `from ${formatCents(row.min_price_cents)}`)
+  const priceText = (row: Dealer) =>
+    row.min_price_cents == null ? '—' : `${carId === null ? 'from ' : ''}${formatCents(row.min_price_cents)}`
 
   // On narrow screens the details stack under the name instead of scrolling sideways.
   const infoColumns: Column<Dealer>[] = isNarrow
@@ -201,7 +210,13 @@ export function DealersPage() {
                 {row.city}, {row.country}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {row.employees_count} employees · {row.cars_count ?? 0} cars · {priceText(row)}
+                {row.employees_count} employees ·{' '}
+                <Tooltip title={CARS_HINT} describeChild>
+                  <span tabIndex={0} style={{ cursor: 'help' }}>
+                    {row.cars_count ?? 0} cars
+                  </span>
+                </Tooltip>{' '}
+                · {priceText(row)}
               </Typography>
             </Stack>
           ),
@@ -211,8 +226,19 @@ export function DealersPage() {
         { key: 'name', header: 'Dealer', render: nameCell },
         { key: 'location', header: 'Location', render: (row) => `${row.city}, ${row.country}` },
         { key: 'employees', header: 'Employees', align: 'right', render: (row) => row.employees_count },
-        { key: 'cars', header: 'Cars', align: 'right', render: (row) => row.cars_count ?? 0 },
-        { key: 'price', header: 'Price', align: 'right', render: priceText },
+        {
+          key: 'cars',
+          header: (
+            <Tooltip title={CARS_HINT} describeChild>
+              <span tabIndex={0} style={{ cursor: 'help', borderBottom: '1px dotted' }}>
+                Cars
+              </span>
+            </Tooltip>
+          ),
+          align: 'right',
+          render: (row) => row.cars_count ?? 0,
+        },
+        { key: 'price', header: carId === null ? 'Lowest price' : 'Price', align: 'right', render: priceText },
       ]
 
   const columns: Column<Dealer>[] = [
@@ -345,6 +371,7 @@ export function DealersPage() {
         isFetching={query.isFetching}
         error={query.error}
         onRetry={() => void query.refetch()}
+        onClearFilters={clearAll}
         onPageChange={setPage}
         onPerPageChange={setPerPage}
         emptyMessage={hasFilters ? 'No dealers match your filters.' : 'No dealers yet.'}

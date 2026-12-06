@@ -1,11 +1,15 @@
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
+import DirectionsCarIcon from '@mui/icons-material/DirectionsCar'
 import EditIcon from '@mui/icons-material/Edit'
+import StorefrontIcon from '@mui/icons-material/Storefront'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useState } from 'react'
+import { Link as RouterLink } from 'react-router'
 import { useDeleteManufacturer, useManufacturers } from '../api/manufacturers'
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog'
 import { DataTable, type Column } from '../components/DataTable'
@@ -16,6 +20,7 @@ import { useBlockedAction } from '../hooks/useBlockedAction'
 import { useListParams } from '../hooks/useListParams'
 import { useNotify } from '../hooks/useNotify'
 import type { Manufacturer } from '../types/api'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 
 const FILTER_KEYS = ['search'] as const
 const SORT_OPTIONS: readonly SortOption[] = [
@@ -28,6 +33,7 @@ const ALLOWED_SORTS = SORT_OPTIONS.map((option) => option.value)
 type FormTarget = { manufacturer: Manufacturer | null } | null
 
 export function ManufacturersPage() {
+  useDocumentTitle('Manufacturers')
   const notify = useNotify()
   const list = useListParams({ filterKeys: FILTER_KEYS, defaultSort: 'name', allowedSorts: ALLOWED_SORTS })
   const { filters, sort, page, apiParams, setFilters, setSort, setPage, setPerPage } = list
@@ -85,9 +91,23 @@ export function ManufacturersPage() {
       key: 'actions',
       header: 'Actions',
       align: 'right',
-      width: 140,
+      width: 230,
       render: (row) => (
         <>
+          <Tooltip title={`Dealers of ${row.name}`}>
+            <IconButton
+              component={RouterLink}
+              to={`/dealers?manufacturer_id=${row.id}`}
+              aria-label={`Dealers of ${row.name}`}
+            >
+              <StorefrontIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={`Cars of ${row.name}`}>
+            <IconButton component={RouterLink} to={`/cars?manufacturer_id=${row.id}`} aria-label={`Cars of ${row.name}`}>
+              <DirectionsCarIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
           <IconButton aria-label={`Edit ${row.name}`} onClick={() => setFormTarget({ manufacturer: row })}>
             <EditIcon fontSize="small" />
           </IconButton>

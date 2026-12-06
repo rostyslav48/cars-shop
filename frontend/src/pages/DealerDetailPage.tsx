@@ -6,6 +6,7 @@ import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
 import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -15,7 +16,9 @@ import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog'
 import { DealerContracts } from '../features/dealers/DealerContracts'
 import { DealerFormDialog } from '../features/dealers/DealerFormDialog'
 import { DealerStockSection } from '../features/stock/DealerStockSection'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useNotify } from '../hooks/useNotify'
+import { CARS_HINT } from '../lib/carsHint'
 
 export function DealerDetailPage() {
   const { id: rawId } = useParams()
@@ -23,6 +26,7 @@ export function DealerDetailPage() {
   const navigate = useNavigate()
   const notify = useNotify()
   const query = useDealer(id)
+  useDocumentTitle(query.data?.name ?? 'Dealer')
   const remove = useDeleteDealer()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -89,7 +93,12 @@ export function DealerDetailPage() {
               {dealer.city}, {dealer.country}
             </Typography>
             <Typography variant="body2" sx={{ mt: 1 }}>
-              {dealer.employees_count} employees · {dealer.cars_count ?? 0} {dealer.cars_count === 1 ? 'car' : 'cars'}
+              {dealer.employees_count} employees ·{' '}
+              <Tooltip title={CARS_HINT} describeChild>
+                <span tabIndex={0} style={{ cursor: 'help', borderBottom: '1px dotted' }}>
+                  {dealer.cars_count ?? 0} {dealer.cars_count === 1 ? 'car' : 'cars'}
+                </span>
+              </Tooltip>
             </Typography>
           </div>
           <Stack direction="row" spacing={1}>

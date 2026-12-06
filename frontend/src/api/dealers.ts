@@ -105,9 +105,22 @@ export function useUpdateDealer() {
   })
 }
 
+/** The deleted dealer's own detail and stock queries are skipped: refetching them would only 404. */
 export function useDeleteDealer() {
-  const invalidate = useInvalidateDealers()
-  return useMutation({ mutationFn: dealersApi.remove, onSuccess: invalidate })
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: dealersApi.remove,
+    onSuccess: (_data, id) => {
+      const isDeadDealer = (key: readonly unknown[]) =>
+        (key[0] === 'dealers' && key[1] === 'detail' && key[2] === id) ||
+        (key[0] === stockKeys.all[0] && key[1] === 'dealer' && key[2] === id)
+      return Promise.all(
+        [dealerKeys.all, carKeys.all, stockKeys.all].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey, predicate: (query) => !isDeadDealer(query.queryKey) }),
+        ),
+      )
+    },
+  })
 }
 
 export function useLinkManufacturer(dealerId: number) {

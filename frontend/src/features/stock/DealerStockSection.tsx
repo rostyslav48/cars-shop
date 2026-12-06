@@ -9,7 +9,8 @@ import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import TablePagination from '@mui/material/TablePagination'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useDeleteStock, useDealerStock } from '../../api/stock'
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog'
 import { SearchField } from '../../components/SearchField'
@@ -28,8 +29,27 @@ const PER_PAGE_OPTIONS = [5, 10, 25, 50]
 
 export function DealerStockSection({ dealer }: DealerStockSectionProps) {
   const notify = useNotify()
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  // Search and page live in the URL (`stock_search`, `stock_page`) so a reload keeps them.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const search = searchParams.get('stock_search') ?? ''
+  const rawPage = searchParams.get('stock_page') ?? ''
+  const page = /^\d+$/.test(rawPage) && Number(rawPage) >= 1 ? Number(rawPage) : 1
+  const updateUrl = (patch: { search?: string; page?: number }) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (patch.search !== undefined) {
+          if (patch.search) next.set('stock_search', patch.search)
+          else next.delete('stock_search')
+        }
+        const nextPage = patch.page ?? (patch.search !== undefined ? 1 : page)
+        if (nextPage > 1) next.set('stock_page', String(nextPage))
+        else next.delete('stock_page')
+        return next
+      },
+      { replace: true },
+    )
+  const setPage = (next: number) => updateUrl({ page: next })
   const [perPage, setPerPage] = useState(10)
   const query = useDealerStock(dealer.id, { search, page, per_page: perPage })
   const remove = useDeleteStock()
@@ -40,6 +60,21 @@ export function DealerStockSection({ dealer }: DealerStockSectionProps) {
   const hasLinked = (dealer.manufacturers ?? []).length > 0
   const rows = query.data?.data
   const meta = query.data?.meta
+
+  // An invalid or default `stock_page` is dropped from the address bar (replace, not push).
+  const hasBadPage = searchParams.has('stock_page') && rawPage !== String(page)
+  useEffect(() => {
+    if (hasBadPage || (searchParams.get('stock_page') === '1')) updateUrl({ page })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasBadPage, rawPage])
+
+  const lastPage = meta?.last_page
+  useEffect(() => {
+    if (lastPage !== undefined && !query.isPlaceholderData && page > Math.max(lastPage, 1)) {
+      updateUrl({ page: Math.max(lastPage, 1) })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastPage, page, query.isPlaceholderData])
 
   const closeDelete = () => {
     setDeleteTarget(null)
@@ -82,10 +117,7 @@ export function DealerStockSection({ dealer }: DealerStockSectionProps) {
       <SearchField
         label="Search cars"
         value={search}
-        onChange={(value) => {
-          setSearch(value.trim())
-          setPage(1)
-        }}
+        onChange={(value) => updateUrl({ search: value.trim() })}
       />
 
       {query.error && !rows ? (

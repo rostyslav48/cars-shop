@@ -1,5 +1,3 @@
-import Alert from '@mui/material/Alert'
-import Button from '@mui/material/Button'
 import Paper from '@mui/material/Paper'
 import Skeleton from '@mui/material/Skeleton'
 import Table from '@mui/material/Table'
@@ -11,6 +9,7 @@ import TablePagination from '@mui/material/TablePagination'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
+import { ErrorAlert } from './ErrorAlert'
 import type { Paginated } from '../types/api'
 
 export interface Column<T> {
@@ -30,6 +29,8 @@ interface DataTableProps<T> {
   isFetching?: boolean
   error: Error | null
   onRetry: () => void
+  /** Offered instead of Retry when the API rejects the (URL-supplied) filters with 422. */
+  onClearFilters?: () => void
   onPageChange: (page: number) => void
   onPerPageChange: (perPage: number) => void
   perPageOptions?: readonly number[]
@@ -46,6 +47,7 @@ export function DataTable<T>({
   isFetching = false,
   error,
   onRetry,
+  onClearFilters,
   onPageChange,
   onPerPageChange,
   perPageOptions = [5, 10, 20, 50],
@@ -54,16 +56,7 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   if (error && !rows) {
     return (
-      <Alert
-        severity="error"
-        action={
-          <Button color="inherit" size="small" onClick={onRetry}>
-            Retry
-          </Button>
-        }
-      >
-        {error.message}
-      </Alert>
+      <ErrorAlert error={error} onRetry={onRetry} onClearFilters={onClearFilters} />
     )
   }
 
@@ -115,16 +108,7 @@ export function DataTable<T>({
         </Table>
       </TableContainer>
       {error && rows && (
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" size="small" onClick={onRetry}>
-              Retry
-            </Button>
-          }
-        >
-          {error.message}
-        </Alert>
+        <ErrorAlert error={error} onRetry={onRetry} onClearFilters={onClearFilters} />
       )}
       <TablePagination
         component="div"
