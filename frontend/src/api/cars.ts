@@ -30,6 +30,16 @@ export const carsApi = {
   remove: (id: number) => api.delete(`/cars/${id}`),
 }
 
+/** Resolves a car id from the URL to the car; failures are ignored (the id is shown instead). */
+export function useCarById(id: number | null) {
+  return useQuery({
+    queryKey: carKeys.detail(id ?? 0),
+    queryFn: () => carsApi.get(id as number),
+    enabled: id !== null,
+    retry: false,
+  })
+}
+
 export function useCars(params: QueryParams) {
   return useQuery({
     queryKey: carKeys.list(params),

@@ -29,7 +29,7 @@ interface RequestOptions {
   signal?: AbortSignal
 }
 
-const baseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+const baseUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api').replace(/\/$/, '')
 
 function buildUrl(path: string, params?: QueryParams): string {
   const search = new URLSearchParams()

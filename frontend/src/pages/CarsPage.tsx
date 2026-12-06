@@ -6,19 +6,15 @@ import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import Chip from '@mui/material/Chip'
 import Collapse from '@mui/material/Collapse'
-import FormControl from '@mui/material/FormControl'
 import FormControlLabel from '@mui/material/FormControlLabel'
-import InputLabel from '@mui/material/InputLabel'
-import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
-import Select from '@mui/material/Select'
 import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import TablePagination from '@mui/material/TablePagination'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useCars, useDeleteCar } from '../api/cars'
 import { ApiError } from '../api/client'
 import { useDealerName } from '../api/dealers'
@@ -26,6 +22,7 @@ import { useEnums } from '../api/enums'
 import { useManufacturerOptions } from '../api/manufacturers'
 import { BlockedDeleteDialog } from '../components/BlockedDeleteDialog'
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog'
+import { FilterSelect } from '../components/FilterSelect'
 import { SearchField } from '../components/SearchField'
 import { SortSelect, type SortOption } from '../components/SortSelect'
 import { CarCard } from '../features/cars/CarCard'
@@ -35,7 +32,8 @@ import { PriceRangeFilter } from '../features/cars/PriceRangeFilter'
 import { useListParams } from '../hooks/useListParams'
 import { useNotify } from '../hooks/useNotify'
 import { formatCents } from '../lib/formatCents'
-import type { BlockingGroup, Car, EnumOption, IdName } from '../types/api'
+import { labelOf } from '../lib/labelOf'
+import type { BlockingGroup, Car, IdName } from '../types/api'
 
 const FILTER_KEYS = [
   'search',
@@ -61,43 +59,6 @@ const ALLOWED_SORTS = SORT_OPTIONS.map((option) => option.value)
 const PER_PAGE_OPTIONS = [6, 12, 24, 48]
 
 type FormTarget = { car: Car | null } | null
-
-interface FilterSelectProps {
-  label: string
-  value: string
-  options: readonly { value: string | number; label: string }[]
-  onChange: (value: string) => void
-}
-
-function FilterSelect({ label, value, options, onChange }: FilterSelectProps) {
-  const id = useId()
-  const known = options.some((o) => String(o.value) === value)
-  return (
-    <FormControl size="small" sx={{ minWidth: 150 }}>
-      <InputLabel id={`${id}-label`}>
-        {label}
-      </InputLabel>
-      <Select
-        labelId={`${id}-label`}
-        label={label}
-        value={known ? value : ''}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <MenuItem value="">
-          <em>Any</em>
-        </MenuItem>
-        {options.map((o) => (
-          <MenuItem key={o.value} value={String(o.value)}>
-            {o.label}
-          </MenuItem>
-        ))}
-      </Select>
-    </FormControl>
-  )
-}
-
-const labelOf = (options: readonly EnumOption[] | undefined, value: string) =>
-  options?.find((o) => o.value === value)?.label ?? value
 
 const centsLabel = (cents: string) => formatCents(Number(cents))
 
