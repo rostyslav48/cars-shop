@@ -38,6 +38,7 @@ class ManufacturerTest extends TestCase
 
         $this->getJson('/api/manufacturers?search=t')->assertOk()->assertJsonPath('meta.total', 2);
         $this->getJson('/api/manufacturers?search=%25')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/manufacturers?search=0')->assertOk()->assertJsonPath('meta.total', 1);
         $this->getJson('/api/manufacturers?per_page=2&page=2')
             ->assertOk()
             ->assertJsonCount(2, 'data')

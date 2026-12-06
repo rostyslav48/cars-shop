@@ -18,8 +18,8 @@ class ManufacturerService
         $descending = ($filters['sort'] ?? 'name') === '-name';
 
         return Manufacturer::query()
-            ->when($filters['search'] ?? null, function ($query, string $search) {
-                $escaped = addcslashes($search, '\\%_');
+            ->when(($filters['search'] ?? '') !== '', function ($query) use ($filters) {
+                $escaped = addcslashes($filters['search'], '\\%_');
                 $query->where('name', 'like', "%{$escaped}%");
             })
             ->orderBy('name', $descending ? 'desc' : 'asc')
