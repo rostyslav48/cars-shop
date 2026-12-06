@@ -1,0 +1,20 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\Dealer;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/** @extends Factory<Dealer> */
+class DealerFactory extends Factory
+{
+    public function definition(): array
+    {
+        return [
+            'name' => fake()->company().' Motors',
+            'city' => fake()->city(),
+            'country' => 'United States',
+            'employees_count' => fake()->numberBetween(5, 120),
+        ];
+    }
+}

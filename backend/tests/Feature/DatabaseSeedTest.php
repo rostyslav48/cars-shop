@@ -1,0 +1,61 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CarColor;
+use App\Models\Car;
+use App\Models\Dealer;
+use App\Models\Manufacturer;
+use App\Models\Stock;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DatabaseSeedTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_migrations_and_seeder_run(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(8, Manufacturer::count());
+        $this->assertSame(40, Car::count());
+        $this->assertSame(10, Dealer::count());
+        $this->assertGreaterThan(0, Stock::count());
+        $this->assertInstanceOf(CarColor::class, Car::first()->color);
+    }
+
+    public function test_stock_only_for_brands_the_dealer_is_linked_to(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        foreach (Stock::with('car', 'dealer.manufacturers')->get() as $row) {
+            $this->assertTrue(
+                $row->dealer->manufacturers->contains('id', $row->car->manufacturer_id),
+            );
+        }
+    }
+
+    public function test_car_in_stock_cannot_be_deleted(): void
+    {
+        $stock = Stock::factory()->create();
+
+        $this->expectException(QueryException::class);
+        $stock->car->delete();
+    }
+
+    public function test_api_responds_with_cors_for_the_frontend_origin(): void
+    {
+        $this->withHeaders(['Origin' => 'http://localhost:5174'])
+            ->get('/up')
+            ->assertOk();
+
+        $this->withHeaders([
+            'Origin' => 'http://localhost:5174',
+            'Access-Control-Request-Method' => 'GET',
+        ])->options('/api/anything')
+            ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:5174');
+    }
+}
