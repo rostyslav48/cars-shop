@@ -48,6 +48,18 @@ To reset the data: `php artisan migrate:fresh --seed`.
 
 The seeder is deterministic. It creates 8 brands, 40 cars (every size, all four engine types, many colours), 15 dealers in the United States, Canada and Germany, and about 150 stock rows. It includes the cases that are worth clicking through: one model (Toyota Corolla) stocked by seven dealers at different prices (open the dealers list with `car_id` and sort by price), several rows with count 0, a dealer with contracts but no stock at all, and a dealer under contract with a brand it has no stock of (so unlinking that brand works without a conflict).
 
+## Using the app
+
+Open http://localhost:5174; it starts on the cars page.
+
+- **Cars** (`/cars`): cards with size, colour and engine type, the number of dealers holding the car and the lowest price. Filters: search, manufacturer, dealer, size, colour, engine type, in stock, price range; one "Sort by" control. Create, edit (the manufacturer is fixed once created) and delete.
+- **Dealers that sell this**: a button on every car card opens `/dealers?car_id=…&sort=price`, the dealers holding that car with the cheapest first.
+- **Dealers** (`/dealers`): filters for country, then city, manufacturer, number of cars, and the car filters (size, colour, engine type, in stock, price) that must all match one stocked car. Deleting a dealer warns that its contracts and stock go with it.
+- **Dealer detail** (`/dealers/{id}`): the dealer's data, its contracts (link or unlink a brand) and its stock (add a car of a linked brand, edit count and price, remove), with its own search and pages.
+- **Manufacturers** (`/manufacturers`): name list with create, edit and delete, and links to that brand's dealers and cars.
+- **Filters live in the URL.** Every change refetches the list; a filtered, sorted page can be reloaded, bookmarked or shared, and back/forward step through the filter changes. Active filters show as chips that can be removed one by one.
+- **Blocked deletes.** When stock blocks a delete or an unlink, a popup lists the blocking stock with one section per dealer. It can delete those rows in one go and then retry the original action.
+
 ## Tests
 
 ```bash
@@ -57,6 +69,8 @@ vendor/bin/pint --test
 ```
 
 Tests run on MySQL, not SQLite, because the filters rely on MySQL behaviour. They use a separate database `cars_shop_testing`. The app user cannot create databases, so `tests/bootstrap.php` connects once as MySQL root (password from `DB_ROOT_PASSWORD`, `root` in `docker-compose.yml`), creates the database and grants the app user access. The Docker MySQL must therefore be running.
+
+The frontend has no automated tests. Its checks are the type check, ESLint and the production build (`npx tsc --noEmit -p tsconfig.app.json`, `npm run lint`, `npm run build`); the flows were checked by hand in a browser.
 
 ## API in short
 

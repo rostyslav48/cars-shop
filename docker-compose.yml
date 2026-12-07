@@ -1,6 +1,4 @@
-# Dev database only. In the shared agent sandbox each lane runs its own copy:
-#   DB_PORT=3308 docker compose -p cars-back up -d
-#   DB_PORT=3309 docker compose -p cars-front up -d
+# Development database only. Host port defaults to 3307; override with DB_PORT=<port>.
 services:
   mysql:
     image: mysql:8.4
