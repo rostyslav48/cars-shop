@@ -33,7 +33,11 @@ class CarService
         $query = Car::query()
             ->with('manufacturer')
             ->withCount('stock')
-            ->addSelect(['min_price_cents' => $matchingStock()->selectRaw('MIN(car_dealer.price_cents)')])
+            ->addSelect([
+                'min_price_cents' => $matchingStock()->selectRaw('MIN(car_dealer.price_cents)'),
+                // Units over all of the car's rows, filters not applied (same scope as dealers_count).
+                'units_in_stock' => DB::table('car_dealer')->whereColumn('car_dealer.car_id', 'cars.id')->selectRaw('COALESCE(SUM(car_dealer.count), 0)'),
+            ])
             ->when($hasStockFilter, fn (Builder $q) => $q->whereExists($matchingStock()->selectRaw('1')))
             ->when(($filters['search'] ?? '') !== '', function (Builder $q) use ($filters) {
                 $q->where('cars.name', 'like', '%'.addcslashes($filters['search'], '\\%_').'%');

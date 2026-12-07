@@ -68,6 +68,8 @@ const SORT_OPTIONS: readonly SortOption[] = [
   { value: 'cars_count', label: 'Fewest cars' },
   { value: '-employees_count', label: 'Most employees' },
   { value: 'employees_count', label: 'Fewest employees' },
+  { value: '-stock_count', label: 'Stock: most first' },
+  { value: 'stock_count', label: 'Stock: fewest first' },
 ]
 const ALLOWED_SORTS = SORT_OPTIONS.map((option) => option.value)
 
@@ -194,6 +196,10 @@ export function DealersPage() {
       {row.name}
     </Link>
   )
+  const isSoldOut = (row: Dealer) => carId !== null && row.stock_count === 0
+  const soldOutChip = <Chip label="Sold out" size="small" variant="outlined" data-testid="sold-out-chip" />
+  const stockCell = (row: Dealer) =>
+    isSoldOut(row) ? soldOutChip : <span data-testid="dealer-stock">{row.stock_count ?? 0}</span>
   const priceText = (row: Dealer) =>
     row.min_price_cents == null ? '—' : `${carId === null ? 'from ' : ''}${formatCents(row.min_price_cents)}`
 
@@ -218,6 +224,17 @@ export function DealersPage() {
                 </Tooltip>{' '}
                 · {priceText(row)}
               </Typography>
+              {carId !== null && (
+                <Box sx={{ mt: 0.5 }}>
+                  {isSoldOut(row) ? (
+                    soldOutChip
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      In stock: <span data-testid="dealer-stock">{row.stock_count ?? 0}</span>
+                    </Typography>
+                  )}
+                </Box>
+              )}
             </Stack>
           ),
         },
@@ -239,6 +256,9 @@ export function DealersPage() {
           render: (row) => row.cars_count ?? 0,
         },
         { key: 'price', header: carId === null ? 'Lowest price' : 'Price', align: 'right', render: priceText },
+        ...(carId === null
+          ? []
+          : [{ key: 'stock', header: 'In stock', align: 'right', render: stockCell } satisfies Column<Dealer>]),
       ]
 
   const columns: Column<Dealer>[] = [
@@ -375,6 +395,7 @@ export function DealersPage() {
         onPageChange={setPage}
         onPerPageChange={setPerPage}
         emptyMessage={hasFilters ? 'No dealers match your filters.' : 'No dealers yet.'}
+        isRowMuted={isSoldOut}
       />
 
       {formTarget && <DealerFormDialog dealer={formTarget.dealer} onClose={() => setFormTarget(null)} />}

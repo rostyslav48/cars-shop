@@ -38,7 +38,7 @@ class DealerTest extends TestCase
 
         $this->getJson('/api/dealers')
             ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'name', 'city', 'country', 'employees_count', 'cars_count', 'min_price_cents']], 'links', 'meta'])
+            ->assertJsonStructure(['data' => [['id', 'name', 'city', 'country', 'employees_count', 'cars_count', 'min_price_cents', 'stock_count']], 'links', 'meta'])
             ->assertJsonPath('meta.per_page', 20)
             ->assertJsonPath('data.0.name', 'Alpha')
             ->assertJsonPath('data.0.cars_count', 0)
@@ -47,7 +47,9 @@ class DealerTest extends TestCase
             ->assertJsonPath('data.1.city', 'Kyiv')
             ->assertJsonPath('data.1.employees_count', 7)
             ->assertJsonPath('data.1.cars_count', 1)
-            ->assertJsonPath('data.1.min_price_cents', 500);
+            ->assertJsonPath('data.1.min_price_cents', 500)
+            ->assertJsonPath('data.0.stock_count', 0)
+            ->assertJsonPath('data.1.stock_count', 0);
 
         $this->assertSame(['Gamma', 'Beta', 'Alpha'], $this->names('/api/dealers?sort=-name'));
         $this->getJson('/api/dealers?per_page=2&page=2')->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 3);
@@ -171,6 +173,73 @@ class DealerTest extends TestCase
         $this->getJson('/api/dealers?car_color=RED')->assertJsonPath('data.0.cars_count', 2)->assertJsonPath('data.0.min_price_cents', 100);
     }
 
+    public function test_stock_count_sums_the_matching_rows(): void
+    {
+        $red = Car::factory()->create(['color' => 'RED', 'size' => 'S']);
+        $blue = Car::factory()->create(['color' => 'BLU', 'size' => 'L']);
+        $a = $this->dealer('A');
+        $b = $this->dealer('B');
+        $this->dealer('NoStock');
+        $this->stock($red, $a, 3, 1000);
+        $this->stock($blue, $a, 4, 3000);
+        $this->stock($red, $b, 0, 500);
+        $this->stock($blue, $b, 2, 2500);
+
+        $counts = fn (string $q) => array_column($this->getJson("/api/dealers?{$q}")->assertOk()->json('data'), 'stock_count', 'name');
+
+        $this->assertSame(['A' => 7, 'B' => 2, 'NoStock' => 0], $counts(''));
+        $this->assertSame(['A' => 3, 'B' => 0], $counts("car_id={$red->id}"));
+        $this->assertSame(['A' => 4, 'B' => 2], $counts("car_id={$blue->id}"));
+        $this->assertSame(['A' => 3, 'B' => 0], $counts('car_color=RED'));
+        $this->assertSame(['A' => 3, 'B' => 2], $counts('price_max_cents=2500'));
+        // One row has to match every car filter: B's red row is sold out, its blue row is not red.
+        $this->assertSame(['A' => 3], $counts('car_color=RED&in_stock=1'));
+        $this->assertSame(['A' => 4, 'B' => 2], $counts('car_size=L&in_stock=1'));
+        // cars_count stays unfiltered.
+        $this->getJson("/api/dealers?car_id={$red->id}")->assertJsonPath('data.1.cars_count', 2);
+    }
+
+    public function test_sort_by_stock_count_with_ties(): void
+    {
+        $car = Car::factory()->create(['color' => 'RED']);
+        $other = Car::factory()->create(['color' => 'BLU']);
+        $five = $this->dealer('Five');
+        $zeroCheap = $this->dealer('Zero Cheap');
+        $zeroDear = $this->dealer('Zero Dear');
+        $twoB = $this->dealer('Two B');
+        $twoA = $this->dealer('Two A');
+        $twoCheap = $this->dealer('Two Cheap');
+        $this->dealer('NoStock');
+        $this->stock($car, $five, 5, 4000);
+        $this->stock($car, $zeroCheap, 0, 1000);
+        $this->stock($car, $zeroDear, 0, 9000);
+        $this->stock($car, $twoB, 2, 3000);
+        $this->stock($car, $twoA, 2, 3000);
+        $this->stock($car, $twoCheap, 2, 2000);
+        $this->stock($other, $zeroDear, 10, 100);
+
+        $this->assertSame(
+            ['Five', 'Two Cheap', 'Two A', 'Two B', 'Zero Cheap', 'Zero Dear'],
+            $this->names("/api/dealers?car_id={$car->id}&sort=-stock_count"),
+        );
+        $this->assertSame(
+            ['Zero Cheap', 'Zero Dear', 'Two Cheap', 'Two A', 'Two B', 'Five'],
+            $this->names("/api/dealers?car_id={$car->id}&sort=stock_count"),
+        );
+        // Without car filters: all rows; equal sums tie on price, then dealers without stock (null price) last.
+        $this->assertSame(
+            ['Zero Dear', 'Five', 'Two Cheap', 'Two A', 'Two B', 'Zero Cheap', 'NoStock'],
+            $this->names('/api/dealers?sort=-stock_count'),
+        );
+        // Combined with other filters and paged: stable, no duplicates or gaps.
+        $paged = array_merge(...array_map(
+            fn (int $p) => $this->names("/api/dealers?car_color=RED&search=o&sort=-stock_count&per_page=2&page={$p}"),
+            [1, 2, 3],
+        ));
+        $this->assertSame(['Two Cheap', 'Two A', 'Two B', 'Zero Cheap', 'Zero Dear'], $paged);
+        $this->assertSame(['Five', 'Two Cheap', 'Two A'], $this->names('/api/dealers?in_stock=1&car_color=RED&sort=-stock_count&per_page=3'));
+    }
+
     public function test_list_has_no_n_plus_one(): void
     {
         foreach (range(1, 10) as $i) {
@@ -186,6 +255,8 @@ class DealerTest extends TestCase
     {
         foreach ([
             'sort=employees' => 'sort',
+            'sort=stock' => 'sort',
+            'sort=--stock_count' => 'sort',
             'per_page=101' => 'per_page',
             'per_page=0' => 'per_page',
             'page=0' => 'page',

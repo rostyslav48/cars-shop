@@ -4,6 +4,7 @@ import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import CardActions from '@mui/material/CardActions'
 import CardContent from '@mui/material/CardContent'
+import Chip from '@mui/material/Chip'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
@@ -25,9 +26,27 @@ const labelOf = (options: { value: string; label: string }[] | undefined, value:
 export function CarCard({ car, enums, onEdit, onDelete }: CarCardProps) {
   const colorLabel = labelOf(enums?.colors, car.color)
   const price = car.min_price_cents
+  // Stocked somewhere, but every row is at count 0.
+  const soldOut = (car.dealers_count ?? 0) > 0 && car.stock_count === 0
   return (
-    <Card variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column' }} data-testid="car-card">
-      <CardContent sx={{ flexGrow: 1 }}>
+    <Card
+      variant="outlined"
+      sx={{ height: '100%', display: 'flex', flexDirection: 'column', position: 'relative', bgcolor: soldOut ? 'grey.50' : undefined }}
+      data-testid="car-card"
+      data-sold-out={soldOut ? 'true' : undefined}
+    >
+      {soldOut && (
+        <Chip
+          label="Sold out"
+          size="small"
+          color="error"
+          data-testid="sold-out-sticker"
+          sx={{ position: 'absolute', top: 12, right: 12, zIndex: 1, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}
+        />
+      )}
+      <CardContent
+        sx={{ flexGrow: 1, ...(soldOut && { filter: 'grayscale(1)', '& .MuiTypography-root': { color: 'text.secondary' } }) }}
+      >
         <Typography variant="overline" color="text.secondary">
           {car.manufacturer.name}
         </Typography>
@@ -50,7 +69,7 @@ export function CarCard({ car, enums, onEdit, onDelete }: CarCardProps) {
         </Typography>
       </CardContent>
       <CardActions sx={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Button size="small" component={Link} to={`/dealers?car_id=${car.id}&sort=price`}>
+        <Button size="small" component={Link} to={`/dealers?car_id=${car.id}&sort=-stock_count`}>
           Dealers that sell this
         </Button>
         <span>

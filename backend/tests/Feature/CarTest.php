@@ -38,13 +38,14 @@ class CarTest extends TestCase
 
         $this->getJson('/api/cars')
             ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'name', 'size', 'color', 'engine_type', 'manufacturer' => ['id', 'name'], 'dealers_count', 'min_price_cents']], 'links', 'meta'])
+            ->assertJsonStructure(['data' => [['id', 'name', 'size', 'color', 'engine_type', 'manufacturer' => ['id', 'name'], 'dealers_count', 'min_price_cents', 'stock_count']], 'links', 'meta'])
             ->assertJsonPath('meta.per_page', 20)
             ->assertJsonPath('data.0.name', 'Aygo')
             ->assertJsonPath('data.1.manufacturer.name', 'Toyota')
             ->assertJsonPath('data.1.size', 'M')
             ->assertJsonPath('data.1.dealers_count', 0)
-            ->assertJsonPath('data.1.min_price_cents', null);
+            ->assertJsonPath('data.1.min_price_cents', null)
+            ->assertJsonPath('data.1.stock_count', 0);
 
         $this->assertSame(['Yaris', 'Corolla', 'Aygo'], $this->names('/api/cars?sort=-name'));
         $this->getJson('/api/cars?per_page=2&page=2')->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 3);
@@ -148,6 +149,27 @@ class CarTest extends TestCase
         $this->assertCount(2, $filtered);
         $this->assertNotNull($none1);
         $this->assertNotNull($none2);
+    }
+
+    public function test_stock_count_sums_all_rows_regardless_of_filters(): void
+    {
+        $a = Dealer::factory()->create();
+        $b = Dealer::factory()->create();
+        $this->stock($this->car('Mixed'), $a, 3, 100);
+        $this->stock(Car::where('name', 'Mixed')->first(), $b, 4, 900);
+        $soldOut = $this->car('Sold Out');
+        $this->stock($soldOut, $a, 0, 100);
+        $this->stock($soldOut, $b, 0, 200);
+        $this->car('No Rows');
+
+        $counts = fn (string $q) => array_column($this->getJson("/api/cars?{$q}")->assertOk()->json('data'), 'stock_count', 'name');
+        $dealers = array_column($this->getJson('/api/cars')->json('data'), 'dealers_count', 'name');
+
+        $this->assertSame(['Mixed' => 7, 'No Rows' => 0, 'Sold Out' => 0], $counts(''));
+        $this->assertSame(['Mixed' => 2, 'No Rows' => 0, 'Sold Out' => 2], $dealers);
+        // Filters narrow the list, not the sum.
+        $this->assertSame(['Mixed' => 7], $counts("dealer_id={$a->id}&price_max_cents=100&in_stock=1"));
+        $this->assertSame(['Mixed' => 7, 'Sold Out' => 0], $counts("dealer_id={$b->id}"));
     }
 
     public function test_list_has_no_n_plus_one(): void

@@ -43,6 +43,8 @@ export interface Car {
   manufacturer: IdName
   dealers_count?: number
   min_price_cents?: number | null
+  /** Units over all of the car's stock rows (list only). */
+  stock_count?: number
 }
 
 export interface Dealer {
@@ -53,6 +55,8 @@ export interface Dealer {
   employees_count: number
   cars_count?: number
   min_price_cents?: number | null
+  /** Units over the stock rows matching the car filters (list only). */
+  stock_count?: number
   manufacturers?: IdName[]
 }
 

@@ -38,7 +38,10 @@ class DealerService
 
         $query = Dealer::query()
             ->withCount('stock')
-            ->addSelect(['min_price_cents' => $matchingStock()->selectRaw('MIN(car_dealer.price_cents)')])
+            ->addSelect([
+                'min_price_cents' => $matchingStock()->selectRaw('MIN(car_dealer.price_cents)'),
+                'units_in_stock' => $matchingStock()->selectRaw('COALESCE(SUM(car_dealer.count), 0)'),
+            ])
             ->when($hasCarFilter, fn (Builder $q) => $q->whereExists($matchingStock()->selectRaw('1')))
             ->when(($filters['search'] ?? '') !== '', function (Builder $q) use ($filters) {
                 $q->where('dealers.name', 'like', '%'.addcslashes($filters['search'], '\\%_').'%');
@@ -53,6 +56,11 @@ class DealerService
             $query->orderByRaw('min_price_cents IS NULL')->orderBy('min_price_cents', $direction);
         } elseif ($field === 'cars_count') {
             $query->orderBy('stock_count', $direction);
+        } elseif ($field === 'stock_count') {
+            // `stock_count` in the API is the matching units (`units_in_stock`); ties go to the cheapest.
+            $query->orderBy('units_in_stock', $direction)
+                ->orderByRaw('min_price_cents IS NULL')
+                ->orderBy('min_price_cents');
         } else {
             $query->orderBy("dealers.{$field}", $direction);
         }

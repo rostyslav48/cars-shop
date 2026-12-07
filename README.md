@@ -46,14 +46,14 @@ To reset the data: `php artisan migrate:fresh --seed`.
 
 ### Demo data
 
-The seeder is deterministic. It creates 8 brands, 40 cars (every size, all four engine types, many colours), 15 dealers in the United States, Canada and Germany, and about 150 stock rows. It includes the cases that are worth clicking through: one model (Toyota Corolla) stocked by seven dealers at different prices (open the dealers list with `car_id` and sort by price), several rows with count 0, a dealer with contracts but no stock at all, and a dealer under contract with a brand it has no stock of (so unlinking that brand works without a conflict).
+The seeder is deterministic. It creates 8 brands, 40 cars (every size, all four engine types, many colours), 15 dealers in the United States, Canada and Germany, and about 150 stock rows. It includes the cases that are worth clicking through: one model (Toyota Corolla) stocked by seven dealers at different prices (open the dealers list with `car_id` and sort by price or stock), several rows with count 0 (shown as "Sold out" in a car's dealer list), a dealer with contracts but no stock at all, and a dealer under contract with a brand it has no stock of (so unlinking that brand works without a conflict).
 
 ## Using the app
 
 Open http://localhost:5174; it starts on the cars page.
 
-- **Cars** (`/cars`): cards with size, colour and engine type, the number of dealers holding the car and the lowest price. Filters: search, manufacturer, dealer, size, colour, engine type, in stock, price range; one "Sort by" control. Create, edit (the manufacturer is fixed once created) and delete.
-- **Dealers that sell this**: a button on every car card opens `/dealers?car_id=…&sort=price`, the dealers holding that car with the cheapest first.
+- **Cars** (`/cars`): cards with size, colour and engine type, the number of dealers holding the car and the lowest price. A car that dealers hold but all at count 0 gets a red "Sold out" sticker and a greyed-out card (its buttons still work); a car no dealer holds just says "Not in stock". Filters: search, manufacturer, dealer, size, colour, engine type, in stock, price range; one "Sort by" control. Create, edit (the manufacturer is fixed once created) and delete.
+- **Dealers that sell this**: a button on every car card opens `/dealers?car_id=…&sort=-stock_count`, the dealers holding that car with the most units first (equal stock: cheapest first). An "In stock" column shows each dealer's units of that car; dealers at count 0 come last, greyed out with a "Sold out" chip (still clickable). Any other sort, such as price, can be picked from "Sort by".
 - **Dealers** (`/dealers`): filters for country, then city, manufacturer, number of cars, and the car filters (size, colour, engine type, in stock, price) that must all match one stocked car. Deleting a dealer warns that its contracts and stock go with it.
 - **Dealer detail** (`/dealers/{id}`): the dealer's data, its contracts (link or unlink a brand) and its stock (add a car of a linked brand, edit count and price, remove), with its own search and pages.
 - **Manufacturers** (`/manufacturers`): name list with create, edit and delete, and links to that brand's dealers and cars.
@@ -90,7 +90,7 @@ All paths are under `/api`, JSON in and out. Lists are paginated (`page`, `per_p
 - Filters (all combinable, AND, one value each, validated before querying):
   - Cars: `search`, `manufacturer_id`, `dealer_id`, `size`, `color`, `engine_type`, `in_stock`, `price_min_cents`, `price_max_cents`.
   - Dealers: `search`, `country`, `city`, `manufacturer_id`, `cars_min`, `cars_max`, plus the car filters `car_id`, `car_size`, `car_color`, `car_engine_type`, `in_stock`, `price_min_cents`, `price_max_cents`.
-- Sorting: `sort=<field>` ascending, `sort=-<field>` descending, one field at a time. Cars: `name`, `price`, `created_at`. Dealers: `name`, `price`, `city`, `country`, `cars_count`, `employees_count`. Sorting by price uses the lowest matching dealer price; entries without stock come last.
+- Sorting: `sort=<field>` ascending, `sort=-<field>` descending, one field at a time. Cars: `name`, `price`, `created_at`. Dealers: `name`, `price`, `city`, `country`, `cars_count`, `employees_count`, `stock_count`. Sorting by price uses the lowest matching dealer price; entries without stock come last. `stock_count` sorts by units in the matching stock rows, ties by lowest price.
 - Errors: `422` with Laravel's `{ message, errors }`; `404`; `409` when a delete or unlink is blocked by stock. The `409` body lists the blocking stock rows grouped by dealer: `{ message, blocking: [ { dealer: { id, name }, stock: [ { id, count, price_cents, car } ] } ] }`. The ids can be sent to `POST /stock/bulk-delete` to clear the block.
 
 The full request and response shapes are in the code under `backend/app/Modules/*` (form requests and resources).
@@ -121,9 +121,9 @@ Delete rules:
 - **Unique keys** stop duplicates: brand names, a model with the same colour and engine under one brand, one stock row per dealer and car, one contract per dealer and brand. Size is not in the car key because it belongs to the model; keeping it consistent between colour variants would need a separate models table.
 - **Deletes and conflicts.** See the rules above. A blocked delete answers `409` with the blocking stock grouped by dealer, and the UI shows it as a popup with one accordion per dealer and an option to delete those rows in bulk (`POST /stock/bulk-delete`, atomic).
 - **Filters are server-side and live.** All filters combine with AND. The car filters on the dealers list (and the stock filters on the cars list) must all match one and the same stock row: "sells a black electric car under $50,000 and has it in stock" means one car that is all of those at that dealer, not three different cars. `in_stock` means `count > 0`. Filters live in the URL and the list refetches on every change. There is no employees filter.
-- **Sorting** is one field at a time through a single "Sort by" control; price sorts by the lowest price among the matching stock rows.
+- **Sorting** is one field at a time through a single "Sort by" control; price sorts by the lowest price among the matching stock rows, stock by the units in them.
 - **Money** is an integer number of cents in USD in `*_cents` fields; only the frontend formats it. All dealers, including the Canadian and German ones, price in USD.
-- **Cars list numbers.** `dealers_count` counts all of the car's stock rows and ignores the filters; `min_price_cents` uses only the rows that match them. On dealers, `cars_count` is likewise never narrowed by the car filters.
+- **Cars list numbers.** `dealers_count` counts all of the car's stock rows and ignores the filters; `min_price_cents` uses only the rows that match them; `stock_count` sums `count` over all of the car's rows (a car with rows but `stock_count` 0 is sold out). On dealers, `cars_count` is likewise never narrowed by the car filters, while `min_price_cents` and `stock_count` (units) use the rows that match them, so with `car_id` they are that dealer's price and count for the car.
 - **Backend structure.** Feature modules under `app/Modules/<Module>` (Manufacturer, Car, Dealer, Stock): routing file, one controller per action, services for the logic, form requests for all validation (including filter parameters), resources for output. Models stay in `app/Models`.
 - **Frontend.** A separate React SPA talking to the API over CORS, deployed independently (`VITE_API_URL`). TypeScript, React Router in data mode, MUI for components with Sass for layout, TanStack Query for server state, React Hook Form with server `422` errors mapped onto the fields.
 

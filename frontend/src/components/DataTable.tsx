@@ -36,6 +36,8 @@ interface DataTableProps<T> {
   perPageOptions?: readonly number[]
   emptyMessage?: string
   skeletonRows?: number
+  /** Rows shown greyed out: grey background and secondary text; links and buttons keep their colours. */
+  isRowMuted?: (row: T) => boolean
 }
 
 export function DataTable<T>({
@@ -53,6 +55,7 @@ export function DataTable<T>({
   perPageOptions = [5, 10, 20, 50],
   emptyMessage = 'Nothing found.',
   skeletonRows = 5,
+  isRowMuted,
 }: DataTableProps<T>) {
   if (error && !rows) {
     return (
@@ -96,7 +99,12 @@ export function DataTable<T>({
             )}
             {!isLoading &&
               rows?.map((row) => (
-                <TableRow key={getRowId(row)} hover>
+                <TableRow
+                  key={getRowId(row)}
+                  hover
+                  data-muted={isRowMuted?.(row) ? 'true' : undefined}
+                  sx={isRowMuted?.(row) ? { bgcolor: 'grey.100', '& > td': { color: 'text.secondary' } } : undefined}
+                >
                   {columns.map((column) => (
                     <TableCell key={column.key} align={column.align}>
                       {column.render(row)}
