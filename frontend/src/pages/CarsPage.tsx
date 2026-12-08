@@ -87,9 +87,9 @@ export function CarsPage() {
   const dealerName =
     pickedDealer && pickedDealer.id === dealerId ? pickedDealer.name : fetchedDealer.data?.name
 
-  const handleSearch = useCallback((search: string) => setFilters({ search }, { replace: true }), [setFilters])
+  const handleSearch = useCallback((search: string) => setFilters({ search }), [setFilters])
   const handlePrice = useCallback(
-    (range: { price_min_cents: string; price_max_cents: string }) => setFilters(range, { replace: true }),
+    (range: { price_min_cents: string; price_max_cents: string }) => setFilters(range),
     [setFilters],
   )
 
@@ -101,7 +101,7 @@ export function CarsPage() {
   const lastPage = query.data?.last_page
   useEffect(() => {
     if (lastPage !== undefined && !query.isPlaceholderData && page > Math.max(lastPage, 1)) {
-      setPage(Math.max(lastPage, 1))
+      setPage(Math.max(lastPage, 1), { replace: true })
     }
   }, [lastPage, page, query.isPlaceholderData, setPage])
 
@@ -115,7 +115,7 @@ export function CarsPage() {
     const target = deleteTarget
     const onDeleted = () => {
       notify.success(`Deleted ${target.name}`)
-      if (query.data?.data.length === 1 && page > 1) setPage(page - 1)
+      if (query.data?.data.length === 1 && page > 1) setPage(page - 1, { replace: true })
     }
     remove.mutate(target.id, {
       onSuccess: () => {
@@ -127,6 +127,7 @@ export function CarsPage() {
           title: `${target.name} can't be deleted while it is in stock`,
           message: `These dealers still stock this car. Delete those stock rows to delete ${target.manufacturer.name} ${target.name}.`,
           manufacturerName: target.manufacturer.name,
+          actionLabel: 'delete car',
           retry: () => remove.mutateAsync(target.id),
           onResolved: onDeleted,
         })

@@ -15,6 +15,7 @@ import { useDeleteStock, useDealerStock } from '../../api/stock'
 import { ConfirmDeleteDialog } from '../../components/ConfirmDeleteDialog'
 import { SearchField } from '../../components/SearchField'
 import { useNotify } from '../../hooks/useNotify'
+import { useUpdateSearchParams } from '../../hooks/useUpdateSearchParams'
 import type { Dealer, Stock } from '../../types/api'
 import { StockCarSummary } from './StockCarSummary'
 import { StockFormDialog } from './StockFormDialog'
@@ -30,24 +31,23 @@ const PER_PAGE_OPTIONS = [5, 10, 25, 50]
 export function DealerStockSection({ dealer }: DealerStockSectionProps) {
   const notify = useNotify()
   // Search and page live in the URL (`stock_search`, `stock_page`) so a reload keeps them.
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const search = searchParams.get('stock_search') ?? ''
   const rawPage = searchParams.get('stock_page') ?? ''
   const page = /^\d+$/.test(rawPage) && Number(rawPage) >= 1 ? Number(rawPage) : 1
-  const updateUrl = (patch: { search?: string; page?: number }) =>
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current)
+  const updateSearchParams = useUpdateSearchParams()
+  // A new search goes back to page 1; `replace` only for dropping an invalid or out-of-range page.
+  const updateUrl = (patch: { search?: string; page?: number }, replace = false) =>
+    updateSearchParams(
+      (next) => {
         if (patch.search !== undefined) {
           if (patch.search) next.set('stock_search', patch.search)
           else next.delete('stock_search')
         }
-        const nextPage = patch.page ?? (patch.search !== undefined ? 1 : page)
-        if (nextPage > 1) next.set('stock_page', String(nextPage))
-        else next.delete('stock_page')
-        return next
+        if (patch.page !== undefined && patch.page > 1) next.set('stock_page', String(patch.page))
+        else if (patch.page !== undefined || patch.search !== undefined) next.delete('stock_page')
       },
-      { replace: true },
+      { replace },
     )
   const setPage = (next: number) => updateUrl({ page: next })
   const [perPage, setPerPage] = useState(10)
@@ -64,14 +64,14 @@ export function DealerStockSection({ dealer }: DealerStockSectionProps) {
   // An invalid or default `stock_page` is dropped from the address bar (replace, not push).
   const hasBadPage = searchParams.has('stock_page') && rawPage !== String(page)
   useEffect(() => {
-    if (hasBadPage || (searchParams.get('stock_page') === '1')) updateUrl({ page })
+    if (hasBadPage || (searchParams.get('stock_page') === '1')) updateUrl({ page }, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasBadPage, rawPage])
 
   const lastPage = meta?.last_page
   useEffect(() => {
     if (lastPage !== undefined && !query.isPlaceholderData && page > Math.max(lastPage, 1)) {
-      updateUrl({ page: Math.max(lastPage, 1) })
+      updateUrl({ page: Math.max(lastPage, 1) }, true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastPage, page, query.isPlaceholderData])

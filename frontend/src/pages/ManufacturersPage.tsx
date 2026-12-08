@@ -37,7 +37,7 @@ export function ManufacturersPage() {
   const notify = useNotify()
   const list = useListParams({ filterKeys: FILTER_KEYS, defaultSort: 'name', allowedSorts: ALLOWED_SORTS })
   const { filters, sort, page, apiParams, setFilters, setSort, setPage, setPerPage } = list
-  const handleSearch = useCallback((search: string) => setFilters({ search }, { replace: true }), [setFilters])
+  const handleSearch = useCallback((search: string) => setFilters({ search }), [setFilters])
   const query = useManufacturers(apiParams)
   const remove = useDeleteManufacturer()
 
@@ -50,7 +50,7 @@ export function ManufacturersPage() {
   const lastPage = query.data?.last_page
   useEffect(() => {
     if (lastPage !== undefined && !query.isPlaceholderData && page > Math.max(lastPage, 1)) {
-      setPage(Math.max(lastPage, 1))
+      setPage(Math.max(lastPage, 1), { replace: true })
     }
   }, [lastPage, page, query.isPlaceholderData, setPage])
 
@@ -64,7 +64,7 @@ export function ManufacturersPage() {
     const target = deleteTarget
     const onDeleted = () => {
       notify.success(`Deleted ${target.name}`)
-      if (query.data?.data.length === 1 && page > 1) setPage(page - 1)
+      if (query.data?.data.length === 1 && page > 1) setPage(page - 1, { replace: true })
     }
     remove.mutate(target.id, {
       onSuccess: () => {
@@ -76,6 +76,7 @@ export function ManufacturersPage() {
           title: `${target.name} can't be deleted while its cars are in stock`,
           message: `These dealers still stock cars of ${target.name}. Delete those stock rows to delete the manufacturer.`,
           manufacturerName: target.name,
+          actionLabel: 'delete manufacturer',
           retry: () => remove.mutateAsync(target.id),
           onResolved: onDeleted,
         })

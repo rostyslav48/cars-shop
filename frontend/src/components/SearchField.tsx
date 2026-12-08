@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 interface SearchFieldProps {
   /** Committed value (from the URL). */
   value: string
-  /** Parents should replace, not push, history entries here. */
+  /** Called once per committed value (after a pause or on blur); parents push one history entry. */
   onChange: (value: string) => void
   label?: string
   delayMs?: number

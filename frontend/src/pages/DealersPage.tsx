@@ -97,13 +97,13 @@ export function DealersPage() {
   const carId = /^\d+$/.test(filters.car_id) ? Number(filters.car_id) : null
   const car = useCarById(carId)
 
-  const handleSearch = useCallback((search: string) => setFilters({ search }, { replace: true }), [setFilters])
+  const handleSearch = useCallback((search: string) => setFilters({ search }), [setFilters])
   const handlePrice = useCallback(
-    (range: { price_min_cents: string; price_max_cents: string }) => setFilters(range, { replace: true }),
+    (range: { price_min_cents: string; price_max_cents: string }) => setFilters(range),
     [setFilters],
   )
   const handleCars = useCallback(
-    (range: { cars_min: string; cars_max: string }) => setFilters(range, { replace: true }),
+    (range: { cars_min: string; cars_max: string }) => setFilters(range),
     [setFilters],
   )
 
@@ -122,7 +122,7 @@ export function DealersPage() {
   const lastPage = query.data?.last_page
   useEffect(() => {
     if (lastPage !== undefined && !query.isPlaceholderData && page > Math.max(lastPage, 1)) {
-      setPage(Math.max(lastPage, 1))
+      setPage(Math.max(lastPage, 1), { replace: true })
     }
   }, [lastPage, page, query.isPlaceholderData, setPage])
 
@@ -137,7 +137,7 @@ export function DealersPage() {
       onSuccess: () => {
         notify.success(`Deleted ${deleteTarget.name}`)
         closeDelete()
-        if (query.data?.data.length === 1 && page > 1) setPage(page - 1)
+        if (query.data?.data.length === 1 && page > 1) setPage(page - 1, { replace: true })
       },
       onError: (error) => setDeleteError(error.message),
     })

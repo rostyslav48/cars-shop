@@ -7,6 +7,8 @@ export interface BlockedActionConfig {
   title: string
   message: ReactNode
   manufacturerName?: string
+  /** The blocked action in lower case, e.g. `delete car`; the button reads "Delete stock rows and …". */
+  actionLabel: string
   /** Repeats the blocked delete/unlink call (use `mutateAsync` so it rejects with the `ApiError`). */
   retry: () => Promise<unknown>
   /** Runs after the retry succeeded (toast, page adjustment). */
@@ -40,6 +42,7 @@ export function useBlockedAction() {
       title={state?.config.title}
       message={state?.config.message}
       manufacturerName={state?.config.manufacturerName}
+      actionLabel={state?.config.actionLabel}
       retry={state?.config.retry}
       onResolved={state?.config.onResolved}
       onBlockedAgain={(blocking) => setState((current) => (current ? { ...current, blocking } : current))}

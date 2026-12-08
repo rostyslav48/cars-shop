@@ -30,6 +30,8 @@ export interface BlockedDeleteDialogProps {
   message?: ReactNode
   /** Manufacturer shown on the cards (the `409` rows carry no manufacturer). */
   manufacturerName?: string
+  /** The action repeated after the rows are deleted, e.g. `delete car`; named on the confirm button. */
+  actionLabel?: string
   /** Repeats the blocked action once the rows are gone; rejects with the original `ApiError`. */
   retry?: () => Promise<unknown>
   /** The retry succeeded. */
@@ -48,6 +50,7 @@ export function BlockedDeleteDialog({
   title = 'Cannot delete',
   message = 'This item is still in dealer stock.',
   manufacturerName,
+  actionLabel,
   retry,
   onResolved,
   onBlockedAgain,
@@ -152,7 +155,7 @@ export function BlockedDeleteDialog({
           disabled={pending || ids.length === 0}
           startIcon={pending ? <CircularProgress size={16} color="inherit" /> : undefined}
         >
-          Delete these stock rows
+          {actionLabel ? `Delete stock rows and ${actionLabel}` : 'Delete these stock rows'}
         </Button>
       </DialogActions>
     </Dialog>
