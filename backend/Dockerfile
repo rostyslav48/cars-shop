@@ -7,7 +7,8 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
 FROM php:8.4-cli
-RUN docker-php-ext-install pdo_mysql
+RUN docker-php-ext-install pdo_mysql \
+    && echo 'expose_php = Off' > /usr/local/etc/php/conf.d/hide-version.ini
 WORKDIR /app
 COPY --from=vendor /app /app
 RUN rm -f .env && chmod +x docker/start.sh

@@ -34,6 +34,7 @@ class StockTest extends TestCase
         [$dealer, $maker] = $this->setUpLinked('Zed');
         $b = Car::factory()->create(['manufacturer_id' => $maker->id, 'name' => 'Alpha', 'size' => 'S', 'color' => 'RED', 'engine_type' => 'petrol']);
         $c = Car::factory()->create(['manufacturer_id' => $maker->id, 'name' => 'Beta']);
+        /** @see Car::$name */
         $zed = Car::where('name', 'Zed')->first();
         $this->row($zed, $dealer);
         $rowB = $this->row($b, $dealer, 0, 500);

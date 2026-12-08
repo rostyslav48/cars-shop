@@ -84,7 +84,7 @@ All paths are under `/api`, JSON in and out. Lists are paginated (`page`, `per_p
 | Dealer contracts | `POST /dealers/{id}/manufacturers`, `DELETE /dealers/{id}/manufacturers/{manufacturerId}` |
 | Stock | `GET/POST /dealers/{id}/stock`, `PATCH/DELETE /stock/{id}`, `POST /stock/bulk-delete` |
 
-- `/manufacturers/options` and `/dealers/options` are unpaginated lists.
+- `/manufacturers/options` is the full, unpaginated list of brands. `/dealers/options` returns at most 20 dealers by name, narrowed with `search`, for the dealer picker.
 - `APP_DEBUG=true` in `backend/.env.example` is for development only (error bodies include stack traces); set it to `false` when deploying.
 - Filters (all combinable, AND, one value each, validated before querying):
   - Cars: `search`, `manufacturer_id`, `dealer_id`, `size`, `color`, `engine_type`, `in_stock`, `price_min_cents`, `price_max_cents`.
@@ -123,7 +123,7 @@ Delete rules:
 - **Sorting** is one field at a time through a single "Sort by" control; price sorts by the lowest price among the matching stock rows, stock by the units in them.
 - **Money** is an integer number of cents in USD in `*_cents` fields; only the frontend formats it. All dealers, including the Canadian and German ones, price in USD.
 - **Cars list numbers.** `dealers_count` counts all of the car's stock rows and ignores the filters; `min_price_cents` uses only the rows that match them; `stock_count` sums `count` over all of the car's rows (a car with rows but `stock_count` 0 is sold out). On dealers, `cars_count` is likewise never narrowed by the car filters, while `min_price_cents` and `stock_count` (units) use the rows that match them, so with `car_id` they are that dealer's price and count for the car.
-- **Backend structure.** Feature modules under `app/Modules/<Module>` (Manufacturer, Car, Dealer, Stock): a routing file, one invokable action per endpoint in `Actions/` (logic used by one endpoint lives in its action, list filters and sorting in their own methods), form requests for all validation (including filter parameters), and the module's models and enums in `Models/`. The JSON shape is defined on the model (`#[Hidden]`, casts, aggregates selected under their API names); there are no API resource classes. Every action extends `App\Http\Action` and returns plain data: nothing becomes `204`, anything else JSON (`201` for creates). Queries use Eloquent only (`withCount`, `withMin`, `withSum`, `withExists`, `whereHas`), no raw SQL, and lazy loading is switched off everywhere (`Model::preventLazyLoading()`), so every relation is eager-loaded.
+- **Backend structure.** Feature modules under `app/Modules/<Module>` (Manufacturer, Car, Dealer, Stock): a routing file, one invokable action per endpoint in `Actions/` (logic used by one endpoint lives in its action, list filters and sorting in their own methods), form requests for all validation (including filter parameters), and the module's models and enums in `Models/`. The JSON shape is defined on the model (`#[Hidden]`, casts, aggregates selected under their API names); there are no API resource classes. Every action extends `App\Http\Action` and returns plain data: nothing becomes `204`, anything else JSON (`201` for creates). Queries use Eloquent only (`withCount`, `withMin`, `withSum`, `withExists`, `whereHas`), no raw SQL, and every relation the API reads is eager-loaded. `Model::preventLazyLoading()` is on in every environment; Laravel only checks models fetched as part of a multi-row result, so it catches N+1 loops, not a lazy load on a single model.
 - **Frontend.** A separate React SPA talking to the API over CORS, deployed independently (`VITE_API_URL`). TypeScript, React Router in data mode, MUI for components with Sass for layout, TanStack Query for server state, React Hook Form with server `422` errors mapped onto the fields.
 
 ## What a real system would add
@@ -132,12 +132,11 @@ Delete rules:
 - Authentication and roles (for instance, a dealer editing only its own stock).
 - A locations table (countries and cities) instead of free-text columns, with currencies per country.
 - Individual units (VIN) if single cars need to be tracked.
-- Optimistic locking (an `updated_at` or version check) on edits, and locking around the delete checks.
+- Optimistic locking (an `updated_at` or version check) on edits.
 - Real NCIC colour codes verified against the standard.
 
 ## Known limitations
 
-- Race on manufacturer delete: the stock check and the delete are not locked together, so a stock row inserted at that exact moment hits the foreign key and the API answers 500 instead of 409. The database still refuses the delete, so no data is lost.
 - Some `CarColor` codes differ from the real NCIC list (for example Brown is `BRN` where NCIC uses `BRO`, and Bronze uses `BRO`; `BUR` is not an NCIC code; NCIC codes such as `TPE` and `CAM` are missing). The set is meant for the demo; see "What a real system would add".
 - Currency is fixed to USD.
 - No authentication: anyone who reaches the API can change data.

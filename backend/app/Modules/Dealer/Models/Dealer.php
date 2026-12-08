@@ -71,7 +71,10 @@ class Dealer extends Model
     public function loadDetail(): static
     {
         return $this->loadCount('stock as cars_count')->load([
-            /** @see Manufacturer::$name */
+            /**
+             * @see Manufacturer::$name
+             * @see Manufacturer::$id
+             */
             'manufacturers' => fn ($query) => $query->orderBy('name')->orderBy('manufacturers.id'),
         ]);
     }

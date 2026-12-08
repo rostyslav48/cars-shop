@@ -156,6 +156,7 @@ class CarTest extends TestCase
         $a = Dealer::factory()->create();
         $b = Dealer::factory()->create();
         $this->stock($this->car('Mixed'), $a, 3, 100);
+        /** @see Car::$name */
         $this->stock(Car::where('name', 'Mixed')->first(), $b, 4, 900);
         $soldOut = $this->car('Sold Out');
         $this->stock($soldOut, $a, 0, 100);

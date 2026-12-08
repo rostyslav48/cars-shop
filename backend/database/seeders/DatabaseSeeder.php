@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Car\Models\Car;
 use App\Modules\Car\Models\CarColor;
 use App\Modules\Car\Models\CarSize;
 use App\Modules\Car\Models\EngineType;
@@ -126,9 +127,9 @@ class DatabaseSeeder extends Seeder
                     'size' => $size,
                     'color' => $color,
                     'engine_type' => $engine,
-                    // Distinct, shuffled creation days so "newest first" differs from the name order;
-                    // no mt_rand() here, which would shift the seeded prices and counts.
-                    'created_at' => now()->subDays(($carIndex++ * 17) % 60),
+                    // Shuffled creation days so "newest first" differs from the name order; the minutes keep
+                    // every car distinct. No mt_rand() here, which would shift the seeded prices and counts.
+                    'created_at' => now()->subDays(($carIndex * 17) % 60)->subMinutes($carIndex++),
                 ]);
                 $cars[$brand][] = $car;
                 $basePrice[$car->id] = $usd * 100;
@@ -167,7 +168,9 @@ class DatabaseSeeder extends Seeder
         foreach (self::FIXED_STOCK as [$dealerName, $brand, $model, $count, $usd]) {
             Stock::updateOrCreate(
                 [
+                    /** @see Dealer::$name */
                     'dealer_id' => Dealer::where('name', $dealerName)->value('id'),
+                    /** @see Car::$name */
                     'car_id' => $manufacturers[$brand]->cars()->where('name', $model)->value('id'),
                 ],
                 ['count' => $count, 'price_cents' => $usd * 100],

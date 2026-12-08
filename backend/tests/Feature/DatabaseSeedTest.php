@@ -61,6 +61,20 @@ class DatabaseSeedTest extends TestCase
         $this->assertTrue($unstocked->isNotEmpty());
     }
 
+    public function test_seeded_cars_have_distinct_creation_times(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        // B19: "newest first" must not fall back to the name order.
+        /** @see Car::$created_at */
+        $this->assertSame(Car::count(), Car::distinct()->count('created_at'));
+        /**
+         * @see Car::$created_at
+         * @see Car::$name
+         */
+        $this->assertNotSame(Car::orderByDesc('created_at')->pluck('name')->all(), Car::orderBy('name')->pluck('name')->all());
+    }
+
     public function test_car_in_stock_cannot_be_deleted(): void
     {
         $stock = Stock::factory()->create()->load('car');
