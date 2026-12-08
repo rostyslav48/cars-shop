@@ -6,7 +6,8 @@ if [ -z "$APP_KEY" ]; then
     export APP_KEY="base64:$(head -c 32 /dev/urandom | base64)"
 fi
 
-# Managed MySQL hosts (e.g. Aiven) require TLS with their own CA; pass the PEM text in an env var.
+# Managed MySQL hosts require TLS. The image trusts the system CA bundle (enough for TiDB Cloud);
+# a host with its own CA (e.g. Aiven) passes the PEM text in DB_CA_CERT.
 if [ -n "$DB_CA_CERT" ]; then
     printf '%s\n' "$DB_CA_CERT" > /tmp/db-ca.pem
     export MYSQL_ATTR_SSL_CA=/tmp/db-ca.pem
