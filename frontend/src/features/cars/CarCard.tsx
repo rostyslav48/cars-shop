@@ -11,11 +11,11 @@ import Typography from '@mui/material/Typography'
 import { Link } from 'react-router'
 import { ColorSwatch } from '../../components/ColorSwatch'
 import { formatCents } from '../../lib/formatCents'
-import type { Car, Enums } from '../../types/api'
+import { carEnums } from '../../lib/carEnums'
+import type { Car } from '../../types/api'
 
 interface CarCardProps {
   car: Car
-  enums: Enums | undefined
   onEdit: (car: Car) => void
   onDelete: (car: Car) => void
 }
@@ -23,8 +23,8 @@ interface CarCardProps {
 const labelOf = (options: { value: string; label: string }[] | undefined, value: string) =>
   options?.find((o) => o.value === value)?.label ?? value
 
-export function CarCard({ car, enums, onEdit, onDelete }: CarCardProps) {
-  const colorLabel = labelOf(enums?.colors, car.color)
+export function CarCard({ car, onEdit, onDelete }: CarCardProps) {
+  const colorLabel = labelOf(carEnums.colors, car.color)
   const price = car.min_price_cents
   // Stocked somewhere, but every row is at count 0.
   const soldOut = (car.dealers_count ?? 0) > 0 && car.stock_count === 0
@@ -54,12 +54,12 @@ export function CarCard({ car, enums, onEdit, onDelete }: CarCardProps) {
           {car.name}
         </Typography>
         <Stack spacing={0.5}>
-          <Typography variant="body2">Size: {labelOf(enums?.sizes, car.size)}</Typography>
+          <Typography variant="body2">Size: {labelOf(carEnums.sizes, car.size)}</Typography>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <ColorSwatch code={car.color} label={colorLabel} />
             <Typography variant="body2">{colorLabel}</Typography>
           </Stack>
-          <Typography variant="body2">Engine: {labelOf(enums?.engine_types, car.engine_type)}</Typography>
+          <Typography variant="body2">Engine: {labelOf(carEnums.engine_types, car.engine_type)}</Typography>
           <Typography variant="body2" color="text.secondary">
             {car.dealers_count ?? 0} {car.dealers_count === 1 ? 'dealer' : 'dealers'}
           </Typography>

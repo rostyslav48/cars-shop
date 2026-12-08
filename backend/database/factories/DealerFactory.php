@@ -2,12 +2,14 @@
 
 namespace Database\Factories;
 
-use App\Models\Dealer;
+use App\Modules\Dealer\Models\Dealer;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<Dealer> */
 class DealerFactory extends Factory
 {
+    protected $model = Dealer::class;
+
     public function definition(): array
     {
         return [

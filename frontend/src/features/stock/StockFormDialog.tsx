@@ -13,7 +13,7 @@ import { useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { carKeys, carsApi } from '../../api/cars'
 import { ApiError } from '../../api/client'
-import { useEnums } from '../../api/enums'
+import { carEnums } from '../../lib/carEnums'
 import { useCreateStock, useStockedCarIds, useUpdateStock, type StockPatchInput } from '../../api/stock'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useNotify } from '../../hooks/useNotify'
@@ -51,7 +51,6 @@ function remapErrors(error: unknown): unknown {
 /** Mount it only while open, so the form state resets each time. */
 export function StockFormDialog({ dealer, row, onClose }: StockFormDialogProps) {
   const notify = useNotify()
-  const enums = useEnums()
   const create = useCreateStock(dealer.id)
   const update = useUpdateStock()
   const linked = dealer.manufacturers ?? []
@@ -89,7 +88,7 @@ export function StockFormDialog({ dealer, row, onClose }: StockFormDialogProps) 
   const isStocked = (car: Car) => stocked.data?.has(car.id) ?? false
 
   const carLabel = (car: Car) =>
-    `${car.name} · ${labelOf(enums.data?.sizes, car.size)} · ${labelOf(enums.data?.colors, car.color)} · ${labelOf(enums.data?.engine_types, car.engine_type)}`
+    `${car.name} · ${labelOf(carEnums.sizes, car.size)} · ${labelOf(carEnums.colors, car.color)} · ${labelOf(carEnums.engine_types, car.engine_type)}`
 
   const onSubmit = handleSubmit(async (values) => {
     clearErrors('root.server')

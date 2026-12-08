@@ -2,10 +2,10 @@
 
 namespace App\Modules\Car\Requests;
 
-use App\Enums\CarColor;
-use App\Enums\CarSize;
-use App\Enums\EngineType;
-use App\Models\Car;
+use App\Modules\Car\Models\Car;
+use App\Modules\Car\Models\CarColor;
+use App\Modules\Car\Models\CarSize;
+use App\Modules\Car\Models\EngineType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -20,6 +20,12 @@ class UpdateCarRequest extends FormRequest
         return [
             'name' => [
                 'required', 'string', 'max:100',
+                /**
+                 * @see Car::$name
+                 * @see Car::$manufacturer_id
+                 * @see Car::$color
+                 * @see Car::$engine_type
+                 */
                 Rule::unique('cars', 'name')
                     ->where('manufacturer_id', $car->manufacturer_id)
                     ->where('color', $this->input('color'))

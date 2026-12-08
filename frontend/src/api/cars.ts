@@ -23,10 +23,10 @@ export const carKeys = {
 export const carsApi = {
   list: (params: QueryParams, signal?: AbortSignal) =>
     api.get<Paginated<Car>>('/cars', { params, signal }),
-  get: async (id: number) => (await api.get<{ data: Car }>(`/cars/${id}`)).data,
-  create: async (input: CarCreateInput) => (await api.post<{ data: Car }>('/cars', input)).data,
-  update: async (id: number, input: CarInput) =>
-    (await api.put<{ data: Car }>(`/cars/${id}`, input)).data,
+  get: (id: number) => api.get<Car>(`/cars/${id}`),
+  create: (input: CarCreateInput) => api.post<Car>('/cars', input),
+  update: (id: number, input: CarInput) =>
+    api.put<Car>(`/cars/${id}`, input),
   remove: (id: number) => api.delete(`/cars/${id}`),
 }
 

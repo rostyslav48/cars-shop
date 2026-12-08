@@ -4,7 +4,7 @@ A Laravel 13 REST API (`backend/`) and a React single-page app (`frontend/`) tha
 
 ## Stack
 
-- Backend: PHP 8.3+, Laravel 13, MySQL 8.4, PHPUnit, Pint. Code is organised in modules (`backend/app/Modules/<Module>`: routing, single-action controllers, services, form requests, resources).
+- Backend: PHP 8.3+, Laravel 13, MySQL 8.4, PHPUnit, Pint. Code is organised in modules (`backend/app/Modules/<Module>`: routing, one invokable action per endpoint, form requests, models).
 - Frontend: React, TypeScript, Vite, React Router (data mode), MUI + Sass, TanStack Query, React Hook Form.
 - Development database: MySQL in Docker. The two apps run directly on the machine.
 
@@ -74,7 +74,7 @@ The frontend has no automated tests. Its checks are the type check, ESLint and t
 
 ## API in short
 
-All paths are under `/api`, JSON in and out. Lists are paginated (`page`, `per_page`, default 20, max 100) and return `{ data, links, meta }`; single resources are wrapped in `{ data }`; delete returns `204`.
+All paths are under `/api`, JSON in and out. Lists are paginated (`page`, `per_page`, default 20, max 100) and return Laravel's paginator as it is (`{ data, current_page, last_page, per_page, total, … }`); single objects and `/options` lists are returned bare, without a `{ data }` envelope; delete returns `204`.
 
 | Resource | Endpoints |
 |---|---|
@@ -83,17 +83,16 @@ All paths are under `/api`, JSON in and out. Lists are paginated (`page`, `per_p
 | Dealers | `GET/POST /dealers`, `GET /dealers/locations`, `GET /dealers/options`, `GET/PUT/DELETE /dealers/{id}` |
 | Dealer contracts | `POST /dealers/{id}/manufacturers`, `DELETE /dealers/{id}/manufacturers/{manufacturerId}` |
 | Stock | `GET/POST /dealers/{id}/stock`, `PATCH/DELETE /stock/{id}`, `POST /stock/bulk-delete` |
-| Enums | `GET /enums` (sizes, colours, engine types for selects) |
 
-- `/manufacturers/options` and `/dealers/options` are unpaginated lists; `/enums` and `/dealers/locations` return their payload unwrapped (no `{ data }` envelope).
+- `/manufacturers/options` and `/dealers/options` are unpaginated lists.
 - `APP_DEBUG=true` in `backend/.env.example` is for development only (error bodies include stack traces); set it to `false` when deploying.
 - Filters (all combinable, AND, one value each, validated before querying):
   - Cars: `search`, `manufacturer_id`, `dealer_id`, `size`, `color`, `engine_type`, `in_stock`, `price_min_cents`, `price_max_cents`.
   - Dealers: `search`, `country`, `city`, `manufacturer_id`, `cars_min`, `cars_max`, plus the car filters `car_id`, `car_size`, `car_color`, `car_engine_type`, `in_stock`, `price_min_cents`, `price_max_cents`.
-- Sorting: `sort=<field>` ascending, `sort=-<field>` descending, one field at a time. Cars: `name`, `price`, `created_at`. Dealers: `name`, `price`, `city`, `country`, `cars_count`, `employees_count`, `stock_count`. Sorting by price uses the lowest matching dealer price; entries without stock come last. `stock_count` sorts by units in the matching stock rows, ties by lowest price.
+- Sorting: `sort=<field>` ascending, `sort=-<field>` descending, one field at a time. Cars: `name`, `price`, `created_at`. Dealers: `name`, `price`, `city`, `country`, `cars_count`, `employees_count`, `stock_count`. Sorting by price uses the lowest matching dealer price; entries without stock come last. `stock_count` sorts by units in the matching stock rows, ties by lowest price; in ascending order a dealer with no matching stock rows comes before one whose rows add up to 0 units.
 - Errors: `422` with Laravel's `{ message, errors }`; `404`; `409` when a delete or unlink is blocked by stock. The `409` body lists the blocking stock rows grouped by dealer: `{ message, blocking: [ { dealer: { id, name }, stock: [ { id, count, price_cents, car } ] } ] }`. The ids can be sent to `POST /stock/bulk-delete` to clear the block.
 
-The full request and response shapes are in the code under `backend/app/Modules/*` (form requests and resources).
+The full request and response shapes are in the code under `backend/app/Modules/*` (form requests for input, the models' `#[Hidden]` attributes and casts for output).
 
 ## Data model
 
@@ -117,14 +116,14 @@ Delete rules:
 - **A car is a model configuration, not a physical car.** A `cars` row is a model in one colour with one engine (for example "Corolla, white, petrol"). What a dealer actually holds is a row in `car_dealer` with a `count` and the dealer's own `price_cents`. This lets many dealers hold many units of the same model and makes "who sells it cheapest" a plain query.
 - **"Amount of cars" is derived.** Nothing is stored on the dealer. `cars_count` is the number of distinct cars in the dealer's stock, rows with count 0 included. If the intended meaning is units rather than models, it is a one-line change to sum `count` instead; worth confirming.
 - **Contracts and stock are separate.** Manufacturers and dealers are many-to-many through `dealer_manufacturer`. A dealer can only stock a car whose manufacturer it has a contract with; this is checked in code when stock is added, and a car's manufacturer cannot be changed after creation. Stock points at the dealer directly, not through the contract, and a contract cannot be dropped while stock of that brand exists, so ending a contract never silently erases stock.
-- **No database ENUM columns.** Size, colour and engine type are string columns cast to PHP backed enums (`CarSize` S/M/L, `EngineType` petrol/diesel/electric/hybrid, `CarColor` using NCIC vehicle colour codes such as `WHI`, `BLK`). The set of values is served by `/enums`, so the frontend has no copy of it.
+- **No database ENUM columns.** Size, colour and engine type are string columns cast to PHP backed enums (`CarSize` S/M/L, `EngineType` petrol/diesel/electric/hybrid, `CarColor` using NCIC vehicle colour codes such as `WHI`, `BLK`). The frontend keeps the same values and their labels in `frontend/src/lib/carEnums.ts`; the two are kept in step by hand.
 - **Unique keys** stop duplicates: brand names, a model with the same colour and engine under one brand, one stock row per dealer and car, one contract per dealer and brand. Size is not in the car key because it belongs to the model; keeping it consistent between colour variants would need a separate models table.
 - **Deletes and conflicts.** See the rules above. A blocked delete answers `409` with the blocking stock grouped by dealer, and the UI shows it as a popup with one accordion per dealer and an option to delete those rows in bulk (`POST /stock/bulk-delete`, atomic).
 - **Filters are server-side and live.** All filters combine with AND. The car filters on the dealers list (and the stock filters on the cars list) must all match one and the same stock row: "sells a black electric car under $50,000 and has it in stock" means one car that is all of those at that dealer, not three different cars. `in_stock` means `count > 0`. Filters live in the URL and the list refetches on every change. There is no employees filter.
 - **Sorting** is one field at a time through a single "Sort by" control; price sorts by the lowest price among the matching stock rows, stock by the units in them.
 - **Money** is an integer number of cents in USD in `*_cents` fields; only the frontend formats it. All dealers, including the Canadian and German ones, price in USD.
 - **Cars list numbers.** `dealers_count` counts all of the car's stock rows and ignores the filters; `min_price_cents` uses only the rows that match them; `stock_count` sums `count` over all of the car's rows (a car with rows but `stock_count` 0 is sold out). On dealers, `cars_count` is likewise never narrowed by the car filters, while `min_price_cents` and `stock_count` (units) use the rows that match them, so with `car_id` they are that dealer's price and count for the car.
-- **Backend structure.** Feature modules under `app/Modules/<Module>` (Manufacturer, Car, Dealer, Stock): routing file, one controller per action, services for the logic, form requests for all validation (including filter parameters), resources for output. Models stay in `app/Models`.
+- **Backend structure.** Feature modules under `app/Modules/<Module>` (Manufacturer, Car, Dealer, Stock): a routing file, one invokable action per endpoint in `Actions/` (logic used by one endpoint lives in its action, list filters and sorting in their own methods), form requests for all validation (including filter parameters), and the module's models and enums in `Models/`. The JSON shape is defined on the model (`#[Hidden]`, casts, aggregates selected under their API names); there are no API resource classes. Every action extends `App\Http\Action` and returns plain data: nothing becomes `204`, anything else JSON (`201` for creates). Queries use Eloquent only (`withCount`, `withMin`, `withSum`, `withExists`, `whereHas`), no raw SQL, and lazy loading is switched off everywhere (`Model::preventLazyLoading()`), so every relation is eager-loaded.
 - **Frontend.** A separate React SPA talking to the API over CORS, deployed independently (`VITE_API_URL`). TypeScript, React Router in data mode, MUI for components with Sass for layout, TanStack Query for server state, React Hook Form with server `422` errors mapped onto the fields.
 
 ## What a real system would add

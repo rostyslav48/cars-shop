@@ -2,16 +2,18 @@
 
 namespace Database\Factories;
 
-use App\Enums\CarColor;
-use App\Enums\CarSize;
-use App\Enums\EngineType;
-use App\Models\Car;
-use App\Models\Manufacturer;
+use App\Modules\Car\Models\Car;
+use App\Modules\Car\Models\CarColor;
+use App\Modules\Car\Models\CarSize;
+use App\Modules\Car\Models\EngineType;
+use App\Modules\Manufacturer\Models\Manufacturer;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<Car> */
 class CarFactory extends Factory
 {
+    protected $model = Car::class;
+
     public function definition(): array
     {
         return [

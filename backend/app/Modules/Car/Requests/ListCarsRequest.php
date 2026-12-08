@@ -2,9 +2,11 @@
 
 namespace App\Modules\Car\Requests;
 
-use App\Enums\CarColor;
-use App\Enums\CarSize;
-use App\Enums\EngineType;
+use App\Modules\Car\Models\CarColor;
+use App\Modules\Car\Models\CarSize;
+use App\Modules\Car\Models\EngineType;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Manufacturer\Models\Manufacturer;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,7 +16,9 @@ class ListCarsRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:100'],
+            /** @see Manufacturer::$id */
             'manufacturer_id' => ['nullable', 'integer', Rule::exists('manufacturers', 'id')],
+            /** @see Dealer::$id */
             'dealer_id' => ['nullable', 'integer', Rule::exists('dealers', 'id')],
             'size' => ['nullable', Rule::enum(CarSize::class)],
             'color' => ['nullable', Rule::enum(CarColor::class)],

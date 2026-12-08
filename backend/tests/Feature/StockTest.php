@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\Car;
-use App\Models\Dealer;
-use App\Models\Manufacturer;
-use App\Models\Stock;
+use App\Modules\Car\Models\Car;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Manufacturer\Models\Manufacturer;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -42,9 +42,9 @@ class StockTest extends TestCase
 
         $this->getJson("/api/dealers/{$dealer->id}/stock")
             ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'count', 'price_cents', 'car' => ['id', 'name', 'size', 'color', 'engine_type', 'manufacturer' => ['id', 'name']]]], 'links', 'meta'])
-            ->assertJsonPath('meta.per_page', 20)
-            ->assertJsonPath('meta.total', 3)
+            ->assertJsonStructure(['data' => [['id', 'count', 'price_cents', 'car' => ['id', 'name', 'size', 'color', 'engine_type', 'manufacturer' => ['id', 'name']]]], 'current_page', 'last_page', 'per_page', 'total'])
+            ->assertJsonPath('per_page', 20)
+            ->assertJsonPath('total', 3)
             ->assertJsonPath('data.0.id', $rowB->id)
             ->assertJsonPath('data.0.count', 0)
             ->assertJsonPath('data.0.price_cents', 500)
@@ -65,12 +65,13 @@ class StockTest extends TestCase
     {
         [$dealer, $maker, $car] = $this->setUpLinked();
 
-        $this->postJson("/api/dealers/{$dealer->id}/stock", ['car_id' => $car->id, 'count' => 0, 'price_cents' => 4294967295])
+        $created = $this->postJson("/api/dealers/{$dealer->id}/stock", ['car_id' => $car->id, 'count' => 0, 'price_cents' => 4294967295])
             ->assertCreated()
-            ->assertJsonPath('data.count', 0)
-            ->assertJsonPath('data.price_cents', 4294967295)
-            ->assertJsonPath('data.car.id', $car->id)
-            ->assertJsonPath('data.car.manufacturer.id', $maker->id);
+            ->assertJsonPath('count', 0)
+            ->assertJsonPath('price_cents', 4294967295)
+            ->assertJsonPath('car.id', $car->id)
+            ->assertJsonPath('car.manufacturer.id', $maker->id);
+        $this->assertEqualsCanonicalizing(['id', 'count', 'price_cents', 'car'], array_keys($created->json()));
 
         $this->assertDatabaseHas('car_dealer', ['dealer_id' => $dealer->id, 'car_id' => $car->id, 'count' => 0]);
     }
@@ -106,11 +107,11 @@ class StockTest extends TestCase
         [$dealer, , $car] = $this->setUpLinked();
 
         $data = $this->postJson("/api/dealers/{$dealer->id}/stock", ['car_id' => $car->id, 'count' => '5', 'price_cents' => '700'])
-            ->assertCreated()->json('data');
+            ->assertCreated()->json();
         $this->assertSame(5, $data['count']);
         $this->assertSame(700, $data['price_cents']);
 
-        $data = $this->patchJson("/api/stock/{$data['id']}", ['count' => '8'])->assertOk()->json('data');
+        $data = $this->patchJson("/api/stock/{$data['id']}", ['count' => '8'])->assertOk()->json();
         $this->assertSame(8, $data['count']);
         $this->assertSame(700, $data['price_cents']);
     }
@@ -144,18 +145,18 @@ class StockTest extends TestCase
 
     public function test_update_full_partial_validation_and_404(): void
     {
-        [$dealer, , $car] = $this->setUpLinked();
+        [$dealer, $maker, $car] = $this->setUpLinked();
         $row = $this->row($car, $dealer, 5, 1000);
 
         $this->patchJson("/api/stock/{$row->id}", ['count' => 0, 'price_cents' => 2000])
             ->assertOk()
-            ->assertJsonPath('data.id', $row->id)
-            ->assertJsonPath('data.count', 0)
-            ->assertJsonPath('data.price_cents', 2000)
-            ->assertJsonPath('data.car.manufacturer.name', $car->manufacturer->name);
+            ->assertJsonPath('id', $row->id)
+            ->assertJsonPath('count', 0)
+            ->assertJsonPath('price_cents', 2000)
+            ->assertJsonPath('car.manufacturer.name', $maker->name);
 
-        $this->patchJson("/api/stock/{$row->id}", ['count' => 7])->assertOk()->assertJsonPath('data.price_cents', 2000);
-        $this->patchJson("/api/stock/{$row->id}", ['price_cents' => 9])->assertOk()->assertJsonPath('data.count', 7);
+        $this->patchJson("/api/stock/{$row->id}", ['count' => 7])->assertOk()->assertJsonPath('price_cents', 2000);
+        $this->patchJson("/api/stock/{$row->id}", ['price_cents' => 9])->assertOk()->assertJsonPath('count', 7);
         $this->assertDatabaseHas('car_dealer', ['id' => $row->id, 'count' => 7, 'price_cents' => 9]);
 
         $this->patchJson("/api/stock/{$row->id}", [])->assertStatus(422);
@@ -247,17 +248,17 @@ class StockTest extends TestCase
     public function test_counts_and_min_price_follow_stock_changes(): void
     {
         [$dealer, , $car] = $this->setUpLinked();
-        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('data.cars_count', 0);
+        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('cars_count', 0);
 
-        $id = $this->postJson("/api/dealers/{$dealer->id}/stock", ['car_id' => $car->id, 'count' => 1, 'price_cents' => 900])->json('data.id');
-        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('data.cars_count', 1);
+        $id = $this->postJson("/api/dealers/{$dealer->id}/stock", ['car_id' => $car->id, 'count' => 1, 'price_cents' => 900])->json('id');
+        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('cars_count', 1);
         $this->getJson("/api/cars?search={$car->name}")->assertJsonPath('data.0.dealers_count', 1)->assertJsonPath('data.0.min_price_cents', 900);
 
         $this->patchJson("/api/stock/{$id}", ['price_cents' => 800])->assertOk();
         $this->getJson("/api/cars?search={$car->name}")->assertJsonPath('data.0.min_price_cents', 800);
 
         $this->deleteJson("/api/stock/{$id}")->assertNoContent();
-        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('data.cars_count', 0);
+        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('cars_count', 0);
         $this->getJson("/api/cars?search={$car->name}")->assertJsonPath('data.0.dealers_count', 0)->assertJsonPath('data.0.min_price_cents', null);
     }
 }

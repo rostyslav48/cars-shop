@@ -8,7 +8,7 @@ import MenuItem from '@mui/material/MenuItem'
 import TextField from '@mui/material/TextField'
 import { Controller, useForm } from 'react-hook-form'
 import { useCreateCar, useUpdateCar } from '../../api/cars'
-import { useEnums } from '../../api/enums'
+import { carEnums } from '../../lib/carEnums'
 import { useManufacturerOptions } from '../../api/manufacturers'
 import { useNotify } from '../../hooks/useNotify'
 import { applyServerErrors } from '../../lib/applyServerErrors'
@@ -35,7 +35,6 @@ export function CarFormDialog({ car, onClose }: CarFormDialogProps) {
   const notify = useNotify()
   const create = useCreateCar()
   const update = useUpdateCar()
-  const enums = useEnums()
   const manufacturers = useManufacturerOptions()
   const {
     register,
@@ -54,8 +53,8 @@ export function CarFormDialog({ car, onClose }: CarFormDialogProps) {
     },
   })
 
-  const loadError = enums.error ?? manufacturers.error
-  const ready = Boolean(enums.data && manufacturers.data)
+  const loadError = manufacturers.error
+  const ready = Boolean(manufacturers.data)
 
   const onSubmit = handleSubmit(async (values) => {
     clearErrors('root.server')
@@ -136,9 +135,9 @@ export function CarFormDialog({ car, onClose }: CarFormDialogProps) {
           />
           {(
             [
-              ['size', 'Size', enums.data?.sizes],
-              ['color', 'Colour', enums.data?.colors],
-              ['engine_type', 'Engine type', enums.data?.engine_types],
+              ['size', 'Size', carEnums.sizes],
+              ['color', 'Colour', carEnums.colors],
+              ['engine_type', 'Engine type', carEnums.engine_types],
             ] as const
           ).map(([name, label, options]) => (
             <Controller

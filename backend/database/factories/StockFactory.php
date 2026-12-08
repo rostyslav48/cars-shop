@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Models\Car;
-use App\Models\Dealer;
-use App\Models\Stock;
+use App\Modules\Car\Models\Car;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<Stock> */

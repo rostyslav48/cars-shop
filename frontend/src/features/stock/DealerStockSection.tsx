@@ -59,7 +59,7 @@ export function DealerStockSection({ dealer }: DealerStockSectionProps) {
 
   const hasLinked = (dealer.manufacturers ?? []).length > 0
   const rows = query.data?.data
-  const meta = query.data?.meta
+  const meta = query.data
 
   // An invalid or default `stock_page` is dropped from the address bar (replace, not push).
   const hasBadPage = searchParams.has('stock_page') && rawPage !== String(page)

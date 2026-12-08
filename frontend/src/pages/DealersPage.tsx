@@ -19,7 +19,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 import { useCarById } from '../api/cars'
 import { useDealers, useDeleteDealer, useLocations } from '../api/dealers'
-import { useEnums } from '../api/enums'
+import { carEnums } from '../lib/carEnums'
 import { useManufacturerOptions } from '../api/manufacturers'
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog'
 import { DataTable, type Column } from '../components/DataTable'
@@ -90,7 +90,6 @@ export function DealersPage() {
 
   const query = useDealers(apiParams)
   const remove = useDeleteDealer()
-  const enums = useEnums()
   const manufacturers = useManufacturerOptions()
   const allLocations = useLocations('')
   const cityLocations = useLocations(filters.country)
@@ -120,7 +119,7 @@ export function DealersPage() {
   const [deleteTarget, setDeleteTarget] = useState<Dealer | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const lastPage = query.data?.meta.last_page
+  const lastPage = query.data?.last_page
   useEffect(() => {
     if (lastPage !== undefined && !query.isPlaceholderData && page > Math.max(lastPage, 1)) {
       setPage(Math.max(lastPage, 1))
@@ -164,18 +163,18 @@ export function DealersPage() {
       key: 'car_id',
       label: `Car: ${
         found
-          ? `${found.manufacturer.name} ${found.name} · ${labelOf(enums.data?.colors, found.color)} · ${labelOf(enums.data?.engine_types, found.engine_type)}`
+          ? `${found.manufacturer.name} ${found.name} · ${labelOf(carEnums.colors, found.color)} · ${labelOf(carEnums.engine_types, found.engine_type)}`
           : `#${filters.car_id}`
       }`,
       clear: { car_id: '' },
     })
   }
-  if (filters.car_size) chips.push({ key: 'car_size', label: `Car size: ${labelOf(enums.data?.sizes, filters.car_size)}`, clear: { car_size: '' } })
-  if (filters.car_color) chips.push({ key: 'car_color', label: `Car colour: ${labelOf(enums.data?.colors, filters.car_color)}`, clear: { car_color: '' } })
+  if (filters.car_size) chips.push({ key: 'car_size', label: `Car size: ${labelOf(carEnums.sizes, filters.car_size)}`, clear: { car_size: '' } })
+  if (filters.car_color) chips.push({ key: 'car_color', label: `Car colour: ${labelOf(carEnums.colors, filters.car_color)}`, clear: { car_color: '' } })
   if (filters.car_engine_type) {
     chips.push({
       key: 'car_engine_type',
-      label: `Car engine: ${labelOf(enums.data?.engine_types, filters.car_engine_type)}`,
+      label: `Car engine: ${labelOf(carEnums.engine_types, filters.car_engine_type)}`,
       clear: { car_engine_type: '' },
     })
   }
@@ -338,19 +337,19 @@ export function DealersPage() {
             <FilterSelect
               label="Car size"
               value={filters.car_size}
-              options={enums.data?.sizes ?? []}
+              options={carEnums.sizes}
               onChange={(value) => setFilters({ car_size: value })}
             />
             <FilterSelect
               label="Car colour"
               value={filters.car_color}
-              options={enums.data?.colors ?? []}
+              options={carEnums.colors}
               onChange={(value) => setFilters({ car_color: value })}
             />
             <FilterSelect
               label="Car engine"
               value={filters.car_engine_type}
-              options={enums.data?.engine_types ?? []}
+              options={carEnums.engine_types}
               onChange={(value) => setFilters({ car_engine_type: value })}
             />
             <PriceRangeFilter
@@ -386,7 +385,7 @@ export function DealersPage() {
         columns={columns}
         rows={query.data?.data}
         getRowId={(row) => row.id}
-        meta={query.data?.meta}
+        meta={query.data}
         isLoading={query.isPending}
         isFetching={query.isFetching}
         error={query.error}

@@ -2,24 +2,24 @@
 
 namespace App\Modules\Stock;
 
-use App\Modules\Stock\Controllers\BulkDeleteStockController;
-use App\Modules\Stock\Controllers\CreateStockController;
-use App\Modules\Stock\Controllers\DeleteStockController;
-use App\Modules\Stock\Controllers\ListDealerStockController;
-use App\Modules\Stock\Controllers\UpdateStockController;
+use App\Modules\Stock\Actions\BulkDeleteStockAction;
+use App\Modules\Stock\Actions\CreateStockAction;
+use App\Modules\Stock\Actions\DeleteStockAction;
+use App\Modules\Stock\Actions\ListDealerStockAction;
+use App\Modules\Stock\Actions\UpdateStockAction;
 use Illuminate\Support\Facades\Route;
 
 class StockModuleRouting
 {
     public static function register(): void
     {
-        Route::get('dealers/{dealer}/stock', ListDealerStockController::class)->whereNumber('dealer');
-        Route::post('dealers/{dealer}/stock', CreateStockController::class)->whereNumber('dealer');
+        Route::get('dealers/{dealer}/stock', ListDealerStockAction::class)->whereNumber('dealer');
+        Route::post('dealers/{dealer}/stock', CreateStockAction::class)->whereNumber('dealer');
 
         Route::prefix('stock')->group(function (): void {
-            Route::post('bulk-delete', BulkDeleteStockController::class);
-            Route::patch('{stock}', UpdateStockController::class)->whereNumber('stock');
-            Route::delete('{stock}', DeleteStockController::class)->whereNumber('stock');
+            Route::post('bulk-delete', BulkDeleteStockAction::class);
+            Route::patch('{stock}', UpdateStockAction::class)->whereNumber('stock');
+            Route::delete('{stock}', DeleteStockAction::class)->whereNumber('stock');
         });
     }
 }

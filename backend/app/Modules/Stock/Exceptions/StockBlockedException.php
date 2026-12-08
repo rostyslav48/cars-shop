@@ -2,10 +2,8 @@
 
 namespace App\Modules\Stock\Exceptions;
 
-use App\Models\Stock;
-use App\Modules\Stock\Resources\BlockingDealerResource;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use RuntimeException;
 
@@ -18,12 +16,15 @@ class StockBlockedException extends RuntimeException
         parent::__construct($message);
     }
 
-    public function render(Request $request): JsonResponse
+    public function render(): JsonResponse
     {
         $groups = $this->stock
             ->sort(fn ($a, $b) => [$a->dealer->name, $a->dealer_id, $a->id] <=> [$b->dealer->name, $b->dealer_id, $b->id])
             ->groupBy('dealer_id')
-            ->map(fn (Collection $rows) => (new BlockingDealerResource($rows))->resolve($request))
+            ->map(fn (Collection $rows) => [
+                'dealer' => $rows->first()->dealer->only(['id', 'name']),
+                'stock' => $rows->map(fn (Stock $row) => $row->makeHidden('dealer'))->values(),
+            ])
             ->values();
 
         return response()->json([

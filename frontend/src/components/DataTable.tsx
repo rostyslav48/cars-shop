@@ -10,7 +10,7 @@ import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
 import { ErrorAlert } from './ErrorAlert'
-import type { Paginated } from '../types/api'
+import type { PageMeta } from '../types/api'
 
 export interface Column<T> {
   key: string
@@ -24,7 +24,7 @@ interface DataTableProps<T> {
   columns: readonly Column<T>[]
   rows: T[] | undefined
   getRowId: (row: T) => number | string
-  meta: Paginated<T>['meta'] | undefined
+  meta: PageMeta | undefined
   isLoading: boolean
   isFetching?: boolean
   error: Error | null

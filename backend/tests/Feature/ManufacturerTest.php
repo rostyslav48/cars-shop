@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\Car;
-use App\Models\Dealer;
-use App\Models\Manufacturer;
-use App\Models\Stock;
+use App\Modules\Car\Models\Car;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Manufacturer\Models\Manufacturer;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,9 +21,9 @@ class ManufacturerTest extends TestCase
 
         $this->getJson('/api/manufacturers')
             ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'name']], 'links', 'meta'])
-            ->assertJsonPath('meta.per_page', 20)
-            ->assertJsonPath('meta.total', 3)
+            ->assertJsonStructure(['data' => [['id', 'name']], 'current_page', 'last_page', 'per_page', 'total'])
+            ->assertJsonPath('per_page', 20)
+            ->assertJsonPath('total', 3)
             ->assertJsonPath('data.0.name', 'Audi')
             ->assertJsonPath('data.2.name', 'Toyota');
 
@@ -36,13 +36,13 @@ class ManufacturerTest extends TestCase
             Manufacturer::factory()->create(['name' => $name]);
         }
 
-        $this->getJson('/api/manufacturers?search=t')->assertOk()->assertJsonPath('meta.total', 2);
-        $this->getJson('/api/manufacturers?search=%25')->assertOk()->assertJsonPath('meta.total', 1);
-        $this->getJson('/api/manufacturers?search=0')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson('/api/manufacturers?search=t')->assertOk()->assertJsonPath('total', 2);
+        $this->getJson('/api/manufacturers?search=%25')->assertOk()->assertJsonPath('total', 1);
+        $this->getJson('/api/manufacturers?search=0')->assertOk()->assertJsonPath('total', 1);
         $this->getJson('/api/manufacturers?per_page=2&page=2')
             ->assertOk()
             ->assertJsonCount(2, 'data')
-            ->assertJsonPath('meta.current_page', 2);
+            ->assertJsonPath('current_page', 2);
     }
 
     public function test_list_validates_query_params(): void
@@ -61,10 +61,9 @@ class ManufacturerTest extends TestCase
 
         $response = $this->getJson('/api/manufacturers/options')->assertOk();
 
-        $response->assertJsonCount(25, 'data')
-            ->assertJsonPath('data.0.name', 'Brand 01')
-            ->assertJsonMissingPath('meta');
-        $this->assertSame(['id', 'name'], array_keys($response->json('data.0')));
+        $response->assertJsonCount(25)
+            ->assertJsonPath('0.name', 'Brand 01');
+        $this->assertSame(['id', 'name'], array_keys($response->json('0')));
     }
 
     public function test_show_returns_manufacturer_or_404(): void
@@ -73,7 +72,7 @@ class ManufacturerTest extends TestCase
 
         $this->getJson("/api/manufacturers/{$manufacturer->id}")
             ->assertOk()
-            ->assertExactJson(['data' => ['id' => $manufacturer->id, 'name' => 'Audi']]);
+            ->assertExactJson(['id' => $manufacturer->id, 'name' => 'Audi']);
         $this->getJson('/api/manufacturers/999999')->assertNotFound()->assertJsonStructure(['message']);
         $this->get('/api/manufacturers/999999')->assertNotFound()->assertJsonStructure(['message']);
     }
@@ -82,7 +81,7 @@ class ManufacturerTest extends TestCase
     {
         $this->postJson('/api/manufacturers', ['name' => 'Audi'])
             ->assertCreated()
-            ->assertJsonPath('data.name', 'Audi');
+            ->assertJsonPath('name', 'Audi');
 
         $this->assertDatabaseHas('manufacturers', ['name' => 'Audi']);
     }
@@ -106,7 +105,7 @@ class ManufacturerTest extends TestCase
         $this->putJson("/api/manufacturers/{$manufacturer->id}", ['name' => 'Audi'])->assertOk();
         $this->putJson("/api/manufacturers/{$manufacturer->id}", ['name' => 'Audi AG'])
             ->assertOk()
-            ->assertJsonPath('data.name', 'Audi AG');
+            ->assertJsonPath('name', 'Audi AG');
         $this->putJson("/api/manufacturers/{$manufacturer->id}", ['name' => 'Mazda'])
             ->assertStatus(422)->assertJsonValidationErrors('name');
         $this->putJson("/api/manufacturers/{$manufacturer->id}", ['name' => ''])
@@ -176,18 +175,5 @@ class ManufacturerTest extends TestCase
 
         Stock::whereIn('id', [$rowZ->id, $rowA1->id, $rowA2->id])->delete();
         $this->deleteJson("/api/manufacturers/{$manufacturer->id}")->assertNoContent();
-    }
-
-    public function test_enums(): void
-    {
-        $response = $this->getJson('/api/enums')->assertOk();
-
-        $response->assertJsonStructure(['sizes' => [['value', 'label']], 'colors' => [['value', 'label']], 'engine_types' => [['value', 'label']]]);
-        $this->assertSame([['value' => 'S', 'label' => 'Small'], ['value' => 'M', 'label' => 'Medium'], ['value' => 'L', 'label' => 'Large']], $response->json('sizes'));
-        $this->assertSame(
-            ['petrol', 'diesel', 'electric', 'hybrid'],
-            array_column($response->json('engine_types'), 'value'),
-        );
-        $this->assertContains('RED', array_column($response->json('colors'), 'value'));
     }
 }

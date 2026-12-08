@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\Car;
-use App\Models\Dealer;
-use App\Models\Manufacturer;
-use App\Models\Stock;
+use App\Modules\Car\Models\Car;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Manufacturer\Models\Manufacturer;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -38,8 +38,8 @@ class DealerTest extends TestCase
 
         $this->getJson('/api/dealers')
             ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'name', 'city', 'country', 'employees_count', 'cars_count', 'min_price_cents', 'stock_count']], 'links', 'meta'])
-            ->assertJsonPath('meta.per_page', 20)
+            ->assertJsonStructure(['data' => [['id', 'name', 'city', 'country', 'employees_count', 'cars_count', 'min_price_cents', 'stock_count']], 'current_page', 'last_page', 'per_page', 'total'])
+            ->assertJsonPath('per_page', 20)
             ->assertJsonPath('data.0.name', 'Alpha')
             ->assertJsonPath('data.0.cars_count', 0)
             ->assertJsonPath('data.0.min_price_cents', null)
@@ -52,7 +52,7 @@ class DealerTest extends TestCase
             ->assertJsonPath('data.1.stock_count', 0);
 
         $this->assertSame(['Gamma', 'Beta', 'Alpha'], $this->names('/api/dealers?sort=-name'));
-        $this->getJson('/api/dealers?per_page=2&page=2')->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/dealers?per_page=2&page=2')->assertJsonCount(1, 'data')->assertJsonPath('total', 3);
     }
 
     public function test_simple_filters_and_sorts(): void
@@ -284,7 +284,7 @@ class DealerTest extends TestCase
         $this->dealer('Other');
 
         $this->assertSame(['Motors 0'], $this->names('/api/dealers?search=0'));
-        $this->assertSame(['Motors 0'], array_column($this->getJson('/api/dealers/options?search=0')->json('data'), 'name'));
+        $this->assertSame(['Motors 0'], array_column($this->getJson('/api/dealers/options?search=0')->json(), 'name'));
     }
 
     public function test_country_and_city_accept_a_falsy_string(): void
@@ -326,9 +326,9 @@ class DealerTest extends TestCase
         $this->dealer('Zed');
 
         $res = $this->getJson('/api/dealers/options')->assertOk();
-        $res->assertJsonCount(20, 'data')->assertJsonStructure(['data' => [['id', 'name']]]);
-        $this->assertSame('Dealer 01', $res->json('data.0.name'));
-        $this->assertSame(['Zed'], array_column($this->getJson('/api/dealers/options?search=ze')->json('data'), 'name'));
+        $res->assertJsonCount(20)->assertJsonStructure([['id', 'name']]);
+        $this->assertSame('Dealer 01', $res->json('0.name'));
+        $this->assertSame(['Zed'], array_column($this->getJson('/api/dealers/options?search=ze')->json(), 'name'));
     }
 
     public function test_show_create_update_delete_happy_path(): void
@@ -336,10 +336,10 @@ class DealerTest extends TestCase
         $toyota = Manufacturer::factory()->create(['name' => 'Toyota']);
         $created = $this->postJson('/api/dealers', ['name' => 'Kyiv Motors', 'city' => 'Kyiv', 'country' => 'Ukraine', 'employees_count' => 12])
             ->assertCreated()
-            ->assertJsonPath('data.name', 'Kyiv Motors')
-            ->assertJsonPath('data.cars_count', 0)
-            ->assertJsonPath('data.manufacturers', [])
-            ->json('data');
+            ->assertJsonPath('name', 'Kyiv Motors')
+            ->assertJsonPath('cars_count', 0)
+            ->assertJsonPath('manufacturers', [])
+            ->json();
         $id = $created['id'];
         $this->assertDatabaseHas('dealers', ['id' => $id, 'employees_count' => 12]);
 
@@ -349,13 +349,13 @@ class DealerTest extends TestCase
         $this->stock($car, $dealer, 0, 100);
 
         $this->getJson("/api/dealers/{$id}")->assertOk()
-            ->assertExactJson(['data' => [
+            ->assertExactJson([
                 'id' => $id, 'name' => 'Kyiv Motors', 'city' => 'Kyiv', 'country' => 'Ukraine', 'employees_count' => 12,
                 'cars_count' => 1, 'manufacturers' => [['id' => $toyota->id, 'name' => 'Toyota']],
-            ]]);
+            ]);
 
         $this->putJson("/api/dealers/{$id}", ['name' => 'Lviv Motors', 'city' => 'Lviv', 'country' => 'Ukraine', 'employees_count' => 0])
-            ->assertOk()->assertJsonPath('data.name', 'Lviv Motors')->assertJsonPath('data.cars_count', 1);
+            ->assertOk()->assertJsonPath('name', 'Lviv Motors')->assertJsonPath('cars_count', 1);
         $this->assertDatabaseHas('dealers', ['id' => $id, 'city' => 'Lviv', 'employees_count' => 0]);
 
         $this->deleteJson("/api/dealers/{$id}")->assertNoContent();
@@ -396,7 +396,7 @@ class DealerTest extends TestCase
 
         $this->postJson("/api/dealers/{$dealer->id}/manufacturers", ['manufacturer_id' => $m->id])
             ->assertCreated()
-            ->assertExactJson(['data' => ['id' => $m->id, 'name' => 'Audi']]);
+            ->assertExactJson(['id' => $m->id, 'name' => 'Audi']);
         $this->assertDatabaseHas('dealer_manufacturer', ['dealer_id' => $dealer->id, 'manufacturer_id' => $m->id]);
 
         $this->postJson("/api/dealers/{$dealer->id}/manufacturers", ['manufacturer_id' => $m->id])
@@ -408,7 +408,7 @@ class DealerTest extends TestCase
 
         $other = $this->dealer('Other');
         $this->postJson("/api/dealers/{$other->id}/manufacturers", ['manufacturer_id' => $m->id])->assertCreated();
-        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('data.manufacturers.0.name', 'Audi');
+        $this->getJson("/api/dealers/{$dealer->id}")->assertJsonPath('manufacturers.0.name', 'Audi');
     }
 
     public function test_unlink_manufacturer_and_grouped_409(): void

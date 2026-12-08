@@ -25,16 +25,16 @@ export const dealersApi = {
     api.get<Paginated<Dealer>>('/dealers', { params, signal }),
   locations: (country: string, signal?: AbortSignal) =>
     api.get<Locations>('/dealers/locations', { params: { country }, signal }),
-  options: async (search: string, signal?: AbortSignal) =>
-    (await api.get<{ data: IdName[] }>('/dealers/options', { params: { search }, signal })).data,
-  get: async (id: number, signal?: AbortSignal) =>
-    (await api.get<{ data: Dealer }>(`/dealers/${id}`, { signal })).data,
-  create: async (input: DealerInput) => (await api.post<{ data: Dealer }>('/dealers', input)).data,
-  update: async (id: number, input: DealerInput) =>
-    (await api.put<{ data: Dealer }>(`/dealers/${id}`, input)).data,
+  options: (search: string, signal?: AbortSignal) =>
+    api.get<IdName[]>('/dealers/options', { params: { search }, signal }),
+  get: (id: number, signal?: AbortSignal) =>
+    api.get<Dealer>(`/dealers/${id}`, { signal }),
+  create: (input: DealerInput) => api.post<Dealer>('/dealers', input),
+  update: (id: number, input: DealerInput) =>
+    api.put<Dealer>(`/dealers/${id}`, input),
   remove: (id: number) => api.delete(`/dealers/${id}`),
-  link: async (id: number, manufacturerId: number) =>
-    (await api.post<{ data: IdName }>(`/dealers/${id}/manufacturers`, { manufacturer_id: manufacturerId })).data,
+  link: (id: number, manufacturerId: number) =>
+    api.post<IdName>(`/dealers/${id}/manufacturers`, { manufacturer_id: manufacturerId }),
   unlink: (id: number, manufacturerId: number) => api.delete(`/dealers/${id}/manufacturers/${manufacturerId}`),
 }
 

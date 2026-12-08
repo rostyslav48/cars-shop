@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Enums\CarColor;
-use App\Models\Car;
-use App\Models\Dealer;
-use App\Models\Manufacturer;
-use App\Models\Stock;
+use App\Modules\Car\Models\Car;
+use App\Modules\Car\Models\CarColor;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Manufacturer\Models\Manufacturer;
+use App\Modules\Stock\Models\Stock;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,7 +63,7 @@ class DatabaseSeedTest extends TestCase
 
     public function test_car_in_stock_cannot_be_deleted(): void
     {
-        $stock = Stock::factory()->create();
+        $stock = Stock::factory()->create()->load('car');
 
         $this->expectException(QueryException::class);
         $stock->car->delete();

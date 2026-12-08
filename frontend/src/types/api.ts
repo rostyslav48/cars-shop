@@ -1,19 +1,15 @@
-export interface Paginated<T> {
+/** Laravel's length-aware paginator as it serialises itself. */
+export interface Paginated<T> extends PageMeta {
   data: T[]
-  links: {
-    first: string | null
-    last: string | null
-    prev: string | null
-    next: string | null
-  }
-  meta: {
-    current_page: number
-    from: number | null
-    last_page: number
-    per_page: number
-    to: number | null
-    total: number
-  }
+}
+
+export interface PageMeta {
+  current_page: number
+  from: number | null
+  last_page: number
+  per_page: number
+  to: number | null
+  total: number
 }
 
 export interface IdName {
@@ -24,12 +20,6 @@ export interface IdName {
 export interface EnumOption {
   value: string
   label: string
-}
-
-export interface Enums {
-  sizes: EnumOption[]
-  colors: EnumOption[]
-  engine_types: EnumOption[]
 }
 
 export type Manufacturer = IdName

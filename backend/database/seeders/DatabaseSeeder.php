@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
-use App\Enums\CarColor;
-use App\Enums\CarSize;
-use App\Enums\EngineType;
-use App\Models\Dealer;
-use App\Models\Manufacturer;
-use App\Models\Stock;
+use App\Modules\Car\Models\CarColor;
+use App\Modules\Car\Models\CarSize;
+use App\Modules\Car\Models\EngineType;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Manufacturer\Models\Manufacturer;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -115,15 +115,20 @@ class DatabaseSeeder extends Seeder
         $cars = [];
         $basePrice = [];
 
+        $carIndex = 0;
+
         foreach (self::CATALOG as $brand => $models) {
             $manufacturers[$brand] = Manufacturer::create(['name' => $brand]);
 
             foreach ($models as [$model, $size, $engine, $color, $usd]) {
-                $car = $manufacturers[$brand]->cars()->create([
+                $car = $manufacturers[$brand]->cars()->forceCreate([
                     'name' => $model,
                     'size' => $size,
                     'color' => $color,
                     'engine_type' => $engine,
+                    // Distinct, shuffled creation days so "newest first" differs from the name order;
+                    // no mt_rand() here, which would shift the seeded prices and counts.
+                    'created_at' => now()->subDays(($carIndex++ * 17) % 60),
                 ]);
                 $cars[$brand][] = $car;
                 $basePrice[$car->id] = $usd * 100;

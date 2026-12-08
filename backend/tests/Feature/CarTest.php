@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\Car;
-use App\Models\Dealer;
-use App\Models\Manufacturer;
-use App\Models\Stock;
+use App\Modules\Car\Models\Car;
+use App\Modules\Dealer\Models\Dealer;
+use App\Modules\Manufacturer\Models\Manufacturer;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -38,8 +38,8 @@ class CarTest extends TestCase
 
         $this->getJson('/api/cars')
             ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'name', 'size', 'color', 'engine_type', 'manufacturer' => ['id', 'name'], 'dealers_count', 'min_price_cents', 'stock_count']], 'links', 'meta'])
-            ->assertJsonPath('meta.per_page', 20)
+            ->assertJsonStructure(['data' => [['id', 'name', 'size', 'color', 'engine_type', 'manufacturer' => ['id', 'name'], 'dealers_count', 'min_price_cents', 'stock_count']], 'current_page', 'last_page', 'per_page', 'total'])
+            ->assertJsonPath('per_page', 20)
             ->assertJsonPath('data.0.name', 'Aygo')
             ->assertJsonPath('data.1.manufacturer.name', 'Toyota')
             ->assertJsonPath('data.1.size', 'M')
@@ -48,7 +48,7 @@ class CarTest extends TestCase
             ->assertJsonPath('data.1.stock_count', 0);
 
         $this->assertSame(['Yaris', 'Corolla', 'Aygo'], $this->names('/api/cars?sort=-name'));
-        $this->getJson('/api/cars?per_page=2&page=2')->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 3);
+        $this->getJson('/api/cars?per_page=2&page=2')->assertJsonCount(1, 'data')->assertJsonPath('total', 3);
     }
 
     public function test_sort_by_created_at(): void
@@ -212,18 +212,20 @@ class CarTest extends TestCase
 
         $id = $this->postJson('/api/cars', ['manufacturer_id' => $m->id, 'name' => 'MX-5', 'size' => 'S', 'color' => 'RED', 'engine_type' => 'petrol'])
             ->assertCreated()
-            ->assertJsonPath('data.name', 'MX-5')
-            ->assertJsonPath('data.manufacturer.name', 'Mazda')
-            ->json('data.id');
+            ->assertJsonPath('name', 'MX-5')
+            ->assertJsonPath('manufacturer.name', 'Mazda')
+            ->json('id');
 
-        $this->getJson("/api/cars/{$id}")->assertOk()->assertJsonPath('data.color', 'RED')->assertJsonPath('data.manufacturer.id', $m->id);
+        $shown = $this->getJson("/api/cars/{$id}")->assertOk()->assertJsonPath('color', 'RED')->assertJsonPath('manufacturer.id', $m->id);
+        $this->assertSame(['id', 'name', 'size', 'color', 'engine_type', 'manufacturer'], array_keys($shown->json()));
+        $this->assertSame(['id', 'name'], array_keys($shown->json('manufacturer')));
         $this->getJson('/api/cars/9999')->assertNotFound();
 
         $this->putJson("/api/cars/{$id}", ['name' => 'MX-5 RF', 'size' => 'M', 'color' => 'BLK', 'engine_type' => 'hybrid'])
             ->assertOk()
-            ->assertJsonPath('data.name', 'MX-5 RF')
-            ->assertJsonPath('data.size', 'M')
-            ->assertJsonPath('data.engine_type', 'hybrid');
+            ->assertJsonPath('name', 'MX-5 RF')
+            ->assertJsonPath('size', 'M')
+            ->assertJsonPath('engine_type', 'hybrid');
 
         $this->deleteJson("/api/cars/{$id}")->assertNoContent();
         $this->assertDatabaseMissing('cars', ['id' => $id]);
@@ -260,13 +262,13 @@ class CarTest extends TestCase
         $this->car('B', ['manufacturer_id' => $m->id, 'color' => 'RED', 'engine_type' => 'petrol']);
 
         $same = ['name' => 'A', 'size' => 'L', 'color' => 'RED', 'engine_type' => 'petrol'];
-        $this->putJson("/api/cars/{$car->id}", $same)->assertOk()->assertJsonPath('data.size', 'L');
+        $this->putJson("/api/cars/{$car->id}", $same)->assertOk()->assertJsonPath('size', 'L');
         $this->putJson("/api/cars/{$car->id}", ['name' => 'B'] + $same)->assertStatus(422)->assertJsonValidationErrors('name');
         $this->putJson("/api/cars/{$car->id}", [])->assertStatus(422)->assertJsonValidationErrors(['name', 'size', 'color', 'engine_type']);
 
         $this->putJson("/api/cars/{$car->id}", ['manufacturer_id' => $other->id, 'name' => 'A2'] + $same)
             ->assertOk()
-            ->assertJsonPath('data.manufacturer.id', $m->id);
+            ->assertJsonPath('manufacturer.id', $m->id);
         $this->assertDatabaseHas('cars', ['id' => $car->id, 'manufacturer_id' => $m->id, 'name' => 'A2']);
     }
 

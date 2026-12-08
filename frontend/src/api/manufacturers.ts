@@ -17,13 +17,13 @@ export const manufacturerKeys = {
 export const manufacturersApi = {
   list: (params: QueryParams, signal?: AbortSignal) =>
     api.get<Paginated<Manufacturer>>('/manufacturers', { params, signal }),
-  get: async (id: number) => (await api.get<{ data: Manufacturer }>(`/manufacturers/${id}`)).data,
-  create: async (input: ManufacturerInput) =>
-    (await api.post<{ data: Manufacturer }>('/manufacturers', input)).data,
-  update: async (id: number, input: ManufacturerInput) =>
-    (await api.put<{ data: Manufacturer }>(`/manufacturers/${id}`, input)).data,
+  get: (id: number) => api.get<Manufacturer>(`/manufacturers/${id}`),
+  create: (input: ManufacturerInput) =>
+    api.post<Manufacturer>('/manufacturers', input),
+  update: (id: number, input: ManufacturerInput) =>
+    api.put<Manufacturer>(`/manufacturers/${id}`, input),
   remove: (id: number) => api.delete(`/manufacturers/${id}`),
-  options: async () => (await api.get<{ data: IdName[] }>('/manufacturers/options')).data,
+  options: () => api.get<IdName[]>('/manufacturers/options'),
 }
 
 export function useManufacturers(params: QueryParams) {

@@ -16,9 +16,9 @@ export type StockPatchInput = Partial<Pick<StockCreateInput, 'count' | 'price_ce
 export const stockApi = {
   list: (dealerId: number, params: QueryParams, signal?: AbortSignal) =>
     api.get<Paginated<Stock>>(`/dealers/${dealerId}/stock`, { params, signal }),
-  create: async (dealerId: number, input: StockCreateInput) =>
-    (await api.post<{ data: Stock }>(`/dealers/${dealerId}/stock`, input)).data,
-  update: async (id: number, input: StockPatchInput) => (await api.patch<{ data: Stock }>(`/stock/${id}`, input)).data,
+  create: (dealerId: number, input: StockCreateInput) =>
+    api.post<Stock>(`/dealers/${dealerId}/stock`, input),
+  update: (id: number, input: StockPatchInput) => api.patch<Stock>(`/stock/${id}`, input),
   remove: (id: number) => api.delete(`/stock/${id}`),
   bulkDelete: (ids: number[]) => api.post<void>('/stock/bulk-delete', { ids }),
 }
@@ -43,7 +43,7 @@ export function useStockedCarIds(dealerId: number, enabled: boolean) {
       do {
         const result = await stockApi.list(dealerId, { page, per_page: 100 }, signal)
         for (const row of result.data) ids.add(row.car.id)
-        lastPage = result.meta.last_page
+        lastPage = result.last_page
         page += 1
       } while (page <= lastPage)
       return ids

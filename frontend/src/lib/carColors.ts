@@ -1,4 +1,4 @@
-/** Approximate swatch colours for the NCIC colour codes returned by `/enums`. */
+/** Approximate swatch colours for the NCIC colour codes in `carEnums.colors`. */
 const SWATCHES: Record<string, string> = {
   AME: '#9966cc',
   BGE: '#e8dcc0',

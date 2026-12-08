@@ -2,7 +2,9 @@
 
 namespace App\Modules\Stock\Requests;
 
-use App\Models\Car;
+use App\Modules\Car\Models\Car;
+use App\Modules\Manufacturer\Models\Manufacturer;
+use App\Modules\Stock\Models\Stock;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,12 +16,18 @@ class CreateStockRequest extends FormRequest
 
         return [
             'car_id' => [
+                /** @see Car::$id */
                 'bail', 'required', 'integer', Rule::exists('cars', 'id'),
+                /**
+                 * @see Stock::$car_id
+                 * @see Stock::$dealer_id
+                 */
                 Rule::unique('car_dealer', 'car_id')->where('dealer_id', $dealerId),
                 // D5: the car's manufacturer must be linked to the dealer.
                 function (string $attribute, mixed $value, \Closure $fail) use ($dealerId): void {
                     $linked = Car::query()->whereKey($value)
-                        ->whereIn('manufacturer_id', fn ($q) => $q->select('manufacturer_id')->from('dealer_manufacturer')->where('dealer_id', $dealerId))
+                        /** @see Manufacturer::dealers() */
+                        ->whereHas('manufacturer.dealers', fn ($dealers) => $dealers->whereKey($dealerId))
                         ->exists();
 
                     if (! $linked) {

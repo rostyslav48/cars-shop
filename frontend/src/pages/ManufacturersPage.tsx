@@ -47,7 +47,7 @@ export function ManufacturersPage() {
   const blocked = useBlockedAction()
 
   // The requested page no longer exists (e.g. the last row of the last page was removed).
-  const lastPage = query.data?.meta.last_page
+  const lastPage = query.data?.last_page
   useEffect(() => {
     if (lastPage !== undefined && !query.isPlaceholderData && page > Math.max(lastPage, 1)) {
       setPage(Math.max(lastPage, 1))
@@ -139,7 +139,7 @@ export function ManufacturersPage() {
         columns={columns}
         rows={query.data?.data}
         getRowId={(row) => row.id}
-        meta={query.data?.meta}
+        meta={query.data}
         isLoading={query.isPending}
         isFetching={query.isFetching}
         error={query.error}
